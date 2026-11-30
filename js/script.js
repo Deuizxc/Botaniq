@@ -145,7 +145,7 @@ function renderMain() {
   if(view==='inventory') content=inventoryPage();
   if(view==='staff') content=isAdmin()?staffPage():empty('Staff management is available to administrators.');
   $('#main').classList.toggle('overview-page',view==='dashboard');
-  $('#main').innerHTML=content+`<footer class="footer"><span>${icon('leaf')}Growing with purpose. Caring for our campus (UN SDGs 2, 11 &amp; 12).</span><span>BotaniQ · CUAI Garden Management &nbsp; / &nbsp; Demo garden</span></footer>`;
+  $('#main').innerHTML=content+`<footer class="footer"><span>${icon('leaf')}Growing with purpose. Caring for our campus.</span><span>BotaniQ · CUAI Garden Management &nbsp; / &nbsp; Demo garden</span></footer>`;
   mountGardenMap();
   $('#staff-filter')?.addEventListener('change',event=>{staffFilter=event.target.value;taskPage=1;renderMain();});
   $('#report-staff')?.addEventListener('change',event=>{reportStaff=event.target.value;renderMain();});
