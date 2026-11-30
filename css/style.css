@@ -1027,6 +1027,14 @@ dd {
   flex:1;
   min-width:0
 }
+.review-row>.actions {
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  justify-content:flex-end
+}
 .review-row h3 {
   font-size:14px
 }
@@ -1415,6 +1423,10 @@ dialog::backdrop {
   }
   .review-row>div {
     flex-basis:100%
+  }
+  .review-row>.actions {
+    flex-basis:auto;
+    justify-content:flex-start
   }
   #toast {
     left:50%;
