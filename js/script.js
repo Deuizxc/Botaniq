@@ -226,10 +226,10 @@ function gardenMap(compact=false) {
         <rect class="map-ground" x="0" y="0" width="${width}" height="${height}" rx="${house?0:28}"/>
         <rect class="map-grain" x="0" y="0" width="${width}" height="${height}" fill="url(#map-grain)" rx="${house?0:28}"/>
         ${house?greenhouseOutline(house,plots):''}
-        ${house?'':`<path class="map-path-edge" d="M730 10V680M20 145H730M450 145V275M20 540H730"/>
-        <path class="map-path" d="M730 10V680M20 145H730M450 145V275M20 540H730"/>
+        ${house?'':`<path class="map-path-edge" d="M265 180V312H970M865 312V680"/>
+        <path class="map-path" d="M265 180V312H970M865 312V680"/>
 
-        <g class="map-entrance"><text x="638" y="674">Entrance</text><path d="M713 669h17m-8-7 8 7-8 7"/></g>`}
+        <g class="map-entrance"><text x="890" y="666">Entrance</text><path d="M865 678v-22m-7 8 7-8 7 8"/></g>`}
         ${plots.map(mapPlotMarkup).join('')}
       </g>
     </svg></div>
