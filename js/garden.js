@@ -82,7 +82,7 @@ export function staffReport(tasks, staffId, { from, to }, today) {
 export function notificationKeys(state) {
   return state.user.role === 'Admin'
     ? [...state.tasks.filter(t=>t.is_flagged_for_admin).map(t=>`takeover-${t.task_id}`), ...(state.messages||[]).filter(m=>!m.read_at).map(m=>`message-${m.message_id}`), ...state.tasks.filter(t=>needsCover(t,state.today)).map(t=>`cover-${t.task_id}`)]
-    : [...assignedPending(state.tasks,state.user.user_id).map(t=>`task-${t.task_id}-${t.scheduled_date}-${t.scheduled_time}`), ...(state.invites||[]).map(i=>`invite-${i.invite_id}`)];
+    : [...assignedPending(state.tasks,state.user.user_id).map(t=>`task-${t.task_id}-${t.scheduled_date}-${t.scheduled_time}`), ...(state.invites||[]).map(i=>`invite-${i.invite_id}`), ...(state.messages||[]).filter(m=>m.admin_reply&&!m.reply_read_at).map(m=>`reply-${m.message_id}-${m.replied_at||''}`)];
 }
 
 // The greenhouse's own map shape, scaled so its longer side spans the 100-unit bed space (1 x unit = 10px, 1 y unit = 7px).

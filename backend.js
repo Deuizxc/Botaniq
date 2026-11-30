@@ -106,7 +106,7 @@ const BACKUP_TABLES = [
   ['task_adjustments', 'adjustment_id', ['adjustment_id', 'task_id', 'staff_id', 'reason', 'action', 'previous_schedule', 'new_schedule', 'created_at']],
   ['nutrient_logs', 'log_id', ['log_id', 'plot_id', 'staff_id', 'application_date', 'nutrient_type', 'product', 'notes', 'task_id', 'applied_at']],
   ['plot_entries', 'entry_id', ['entry_id', 'plot_id', 'cycle_id', 'description', 'watered_at', 'harvested_at', 'fertilizer', 'fertilized_at', 'recorded_at', 'recorded_by']],
-  ['task_messages', 'message_id', ['message_id', 'task_id', 'staff_id', 'message', 'created_at', 'read_at']],
+  ['task_messages', 'message_id', ['message_id', 'task_id', 'staff_id', 'message', 'created_at', 'read_at', 'admin_reply', 'replied_at', 'replied_by', 'reply_read_at']],
   ['coverage_invites', 'invite_id', ['invite_id', 'task_id', 'staff_id', 'is_read']]
 ];
 
@@ -167,7 +167,7 @@ async function migrateGardenMap(client) {
     await client.query(readFileSync(join(ROOT, 'migrations/001-garden-map.sql'), 'utf8'));
     await client.query("INSERT INTO schema_migrations(name) VALUES('001-garden-map')");
   }
-  for (const name of ['002-accounts', '003-task-care', '004-crop-varieties', '005-map-editor', '006-plot-photos', '007-greenhouse-care', '008-task-coverage', '009-reports-and-demo-admin', '010-push', '011-remove-crop', '012-garden-crops', '013-restore-map-05', '014-place-map-05', '015-indexes']) {
+  for (const name of ['002-accounts', '003-task-care', '004-crop-varieties', '005-map-editor', '006-plot-photos', '007-greenhouse-care', '008-task-coverage', '009-reports-and-demo-admin', '010-push', '011-remove-crop', '012-garden-crops', '013-restore-map-05', '014-place-map-05', '015-indexes', '016-message-replies']) {
     const done = await client.query('SELECT name FROM schema_migrations WHERE name=$1', [name]);
     if (!done.rows.length) {
       await client.query(readFileSync(join(ROOT, `migrations/${name}.sql`), 'utf8'));
@@ -561,6 +561,17 @@ export function createHandler(dbPool, { today = gardenDate, secure = false } = {
       admin(user);
       const result = await baseDb.run('UPDATE task_messages SET read_at=? WHERE message_id=?', new Date().toISOString(), identifier(b.message_id));
       if (!result.changes) fail('Message not found.', 404);
+    } else if (path === '/api/reply-message') {
+      admin(user);
+      const reply = required(b.reply, 'Reply', 1000);
+      const msg = await baseDb.get('SELECT m.message_id,m.staff_id,p.plot_code,t.task_type FROM task_messages m JOIN maintenance_tasks t ON m.task_id=t.task_id JOIN plots p ON t.plot_id=p.plot_id WHERE m.message_id=?', identifier(b.message_id));
+      if (!msg) fail('Message not found.', 404);
+      const now = new Date().toISOString();
+      await baseDb.run('UPDATE task_messages SET admin_reply=?,replied_at=?,replied_by=?,read_at=COALESCE(read_at,?),reply_read_at=NULL WHERE message_id=?', reply, now, user.user_id, now, msg.message_id);
+      await pushTo(msg.staff_id, 'Admin replied to your message', `${msg.plot_code} · ${msg.task_type}`);
+    } else if (path === '/api/read-reply') {
+      const result = await baseDb.run('UPDATE task_messages SET reply_read_at=? WHERE message_id=? AND staff_id=? AND admin_reply IS NOT NULL', new Date().toISOString(), identifier(b.message_id), user.user_id);
+      if (!result.changes) fail('Reply not found.', 404);
     } else if (path === '/api/read-invite') {
       const result = await baseDb.run('UPDATE coverage_invites SET is_read=true WHERE invite_id=? AND staff_id=?', identifier(b.invite_id), user.user_id);
       if (!result.changes) fail('Coverage request is no longer available.', 404);
@@ -1018,7 +1029,7 @@ export function createHandler(dbPool, { today = gardenDate, secure = false } = {
             'SELECT n.*,p.plot_code,u.full_name FROM nutrient_logs n JOIN plots p ON n.plot_id=p.plot_id JOIN users u ON n.staff_id=u.user_id ORDER BY application_date DESC,log_id DESC'
           ),
           baseDb.all('SELECT * FROM plot_entries ORDER BY entry_id DESC'),
-          isAdmin ? baseDb.all('SELECT m.*,u.full_name,p.plot_code,t.task_type FROM task_messages m JOIN users u ON m.staff_id=u.user_id JOIN maintenance_tasks t ON m.task_id=t.task_id JOIN plots p ON t.plot_id=p.plot_id ORDER BY m.message_id DESC') : Promise.resolve([]),
+          baseDb.all('SELECT m.*,u.full_name,r.full_name AS replied_by_name,p.plot_code,t.task_type FROM task_messages m JOIN users u ON m.staff_id=u.user_id LEFT JOIN users r ON m.replied_by=r.user_id JOIN maintenance_tasks t ON m.task_id=t.task_id JOIN plots p ON t.plot_id=p.plot_id WHERE (? OR m.staff_id=?) ORDER BY m.message_id DESC', isAdmin, user.user_id),
           isAdmin ? [] : baseDb.all(`SELECT i.invite_id,i.task_id,i.is_read,t.task_type,t.scheduled_date,t.scheduled_time,p.plot_code
             FROM coverage_invites i JOIN maintenance_tasks t USING(task_id) JOIN plots p USING(plot_id)
             WHERE i.staff_id=? AND t.status='Pending' AND t.scheduled_date>=? ORDER BY i.invite_id DESC`,user.user_id,currentToday)

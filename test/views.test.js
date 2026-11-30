@@ -262,3 +262,16 @@ test('time picker uses grouped 30-minute select options and keeps custom times',
   assert.match(modalHtml,/<select id="f-scheduled_time" name="scheduled_time" required>/);
   assert.doesNotMatch(modalHtml,/type="time"/);
 });
+
+test('admins can reply to staff messages and staff see replies in tasks and notifications',()=>{
+  const msg={message_id:7,task_id:1,full_name:'Garden Staff',plot_code:'GH-01',task_type:'Manual watering',message:'Valve leaking',created_at:'2026-10-23T01:00:00.000Z',read_at:null,admin_reply:null,replied_at:null,replied_by_name:null,reply_read_at:null};
+  const admin=page('Admin');
+  const inbox=admin(`state.messages=[${JSON.stringify(msg)}];dashboard()`);
+  assert.match(inbox,/data-action="reply-message" data-id="7".*data-action="read-message" data-id="7"/s);
+  const replied={...msg,read_at:'2026-10-23T02:00:00.000Z',admin_reply:'Shut off line B',replied_at:'2026-10-23T02:00:00.000Z',replied_by_name:'CUAI Admin'};
+  const staff=page('Staff');
+  const detail=staff(`state.messages=[${JSON.stringify(replied)}];taskDetails(state.tasks[0])`);
+  assert.match(detail,/Valve leaking.*Reply from CUAI Admin.*Shut off line B/s);
+  const notif=staff(`let html='';document.querySelector=s=>s==='#modal'?{open:true,set innerHTML(v){html=v},showModal(){}}:null;localStorage={getItem(){return '[]'},setItem(){}};state.messages=[${JSON.stringify(replied)}];notifications();html`);
+  assert.match(notif,/Admin replies.*Shut off line B.*data-action="read-reply" data-id="7"/s);
+});

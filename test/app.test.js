@@ -51,18 +51,28 @@ test('authenticated state, role boundaries, and static files protect database re
   for(const path of ['/data/botaniq.sqlite','/schema.sql','/server.js','/.git/config']) assert.equal((await request(path)).status,404);
   for(const path of ['/','/login.html','/edit-plot.html','/staff-dashboard.html','/reports.html','/css/style.css','/js/script.js','/js/garden.js','/img/testinglang.png','/img/qcu.png','/img/login_bg.png','/img/qculogo.png','/img/Logo.png','/img/landing_botaniq.png','/img/landing_welcomemsg.png','/img/mainpage_bg.png']) assert.equal((await request(path)).status,200);
 });
-test('staff messages stay private to admins, including through state and read endpoints',async t=>{
+test('staff messages stay private between staff and admins, and admins can reply',async t=>{
   const {request,login}=await fixture(t),admin=await login(),staff=await login('heavenashley@gmail.com'),other=await login('andreifurton@gmail.com');
   assert.equal((await request('/api/task-message',{task_id:3,message:'Not my task'},staff)).status,403);
   assert.equal((await request('/api/task-message',{task_id:1,message:'   '},staff)).status,400);
   assert.equal((await request('/api/task-message',{task_id:1,message:'The hose needs repair.'},staff)).status,200);
   assert.deepEqual((await request('/api/state',undefined,other)).body.messages,[]);
-  assert.deepEqual((await request('/api/state',undefined,staff)).body.messages,[]);
+  const own=(await request('/api/state',undefined,staff)).body.messages;
+  assert.equal(own.length,1);assert.equal(own[0].message,'The hose needs repair.');
   const messages=(await request('/api/state',undefined,admin)).body.messages;
   assert.equal(messages.length,1);assert.equal(messages[0].message,'The hose needs repair.');
   assert.equal((await request('/api/read-message',{message_id:messages[0].message_id},other)).status,403);
-  assert.equal((await request('/api/read-message',{message_id:messages[0].message_id},admin)).status,200);
-  assert.ok((await request('/api/state',undefined,admin)).body.messages[0].read_at);
+  assert.equal((await request('/api/reply-message',{message_id:messages[0].message_id,reply:'Nope'},staff)).status,403);
+  assert.equal((await request('/api/reply-message',{message_id:messages[0].message_id,reply:'   '},admin)).status,400);
+  assert.equal((await request('/api/reply-message',{message_id:messages[0].message_id,reply:'Shut off valve B, maintenance is on the way.'},admin)).status,200);
+  const afterAdmin=(await request('/api/state',undefined,admin)).body.messages[0];
+  assert.ok(afterAdmin.read_at);assert.equal(afterAdmin.admin_reply,'Shut off valve B, maintenance is on the way.');
+  const afterStaff=(await request('/api/state',undefined,staff)).body.messages[0];
+  assert.equal(afterStaff.admin_reply,'Shut off valve B, maintenance is on the way.');assert.equal(afterStaff.reply_read_at,null);
+  assert.deepEqual((await request('/api/state',undefined,other)).body.messages,[]);
+  assert.equal((await request('/api/read-reply',{message_id:messages[0].message_id},other)).status,404);
+  assert.equal((await request('/api/read-reply',{message_id:messages[0].message_id},staff)).status,200);
+  assert.ok((await request('/api/state',undefined,staff)).body.messages[0].reply_read_at);
 });
 test('fertilizer task completion records its application atomically once',async t=>{
   const {db,request,login}=await fixture(t),admin=await login(),staff=await login('heavenashley@gmail.com'),other=await login('andreifurton@gmail.com');

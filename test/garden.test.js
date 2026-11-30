@@ -46,6 +46,7 @@ test('calendar and map mark only the current staff member unfinished assignments
   assert.equal(taskDateLabel('2026-10-20','2026-10-22'),'2 days overdue');
   assert.equal(taskDateLabel('2026-10-25','2026-10-22'),'2026-10-25');
   assert.deepEqual(notificationKeys({tasks,user:{role:'Staff',user_id:2},messages:[{message_id:1}]}),['task-1-2026-10-15-08:00']);
+  assert.deepEqual(notificationKeys({tasks:[],user:{role:'Staff',user_id:2},messages:[{message_id:1,admin_reply:'Fixed',replied_at:'2026-10-22T01:00:00Z',reply_read_at:null},{message_id:2,admin_reply:'Seen',replied_at:'2026-10-22T02:00:00Z',reply_read_at:'2026-10-22T03:00:00Z'}]}),['reply-1-2026-10-22T01:00:00Z']);
 });
 
 test('daily progress counts only own assignments completed on the same Manila day',()=>{
