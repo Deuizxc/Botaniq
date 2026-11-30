@@ -25,7 +25,7 @@ const paths = {
   sun:'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1 1 M18 18l1 1 M5 19l1-1 M18 6l1-1'
 };
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name] || paths.leaf}"/></svg>`;
-let state, view, search = '', zone = 'All zones', taskFilter = 'Open', toastTimer;
+let state, view, search = '', zone = 'All zones', taskFilter = 'Assigned', toastTimer;
 let staffFilter = 'all', cropSearch = '', calendarOffset = 0, calendarDate = '', mapZoom = 1, taskPage = 1, historyPage = 1;
 const PAGE_SIZE = 15;
 let mapPan = {x:0,y:0};
@@ -162,7 +162,7 @@ function coverAlert() {
 }
 function taskSummaryStrip() {
   const {missed,ongoing,dueToday}=taskSummary(state.tasks,state.today),latest=missed[0];
-  return `<section class="task-summary" aria-label="Task summary"><a href="tasks.html" data-summary="Missed"><strong>${missed.length}</strong><span>Missed tasks<small>${latest?`Latest: ${escape(latest.task_type)}, ${escape(latest.plot_code)}, ${fmt(latest.scheduled_date)}`:'Nothing missed so far.'}</small></span>${icon('arrow')}</a><a href="tasks.html" data-summary="Open"><strong>${ongoing.length}</strong><span>Ongoing tasks<small>${dueToday} due today · ${ongoing.length-dueToday} upcoming</small></span>${icon('arrow')}</a></section>`;
+  return `<section class="task-summary" aria-label="Task summary"><a href="tasks.html" data-summary="Missed"><strong>${missed.length}</strong><span>Missed tasks<small>${latest?`Latest: ${escape(latest.task_type)}, ${escape(latest.plot_code)}, ${fmt(latest.scheduled_date)}`:'Nothing missed so far.'}</small></span>${icon('arrow')}</a><a href="tasks.html" data-summary="Assigned"><strong>${ongoing.length}</strong><span>Ongoing tasks<small>${dueToday} due today · ${ongoing.length-dueToday} upcoming</small></span>${icon('arrow')}</a></section>`;
 }
 function adminInbox() {
   if(!isAdmin())return '';
@@ -205,6 +205,36 @@ function mapEditButton() {
   return greenhouse()?button(bed?`Edit ${escape(bed.plot_code)}`:'Edit greenhouse','map-edit','','','pencil'):button('Edit map','map-edit','','','pencil');
 }
 const syncMapEditButton=()=>{const slot=$('#map-edit-slot');if(slot)slot.innerHTML=mapEditButton();};
+function mapScenery(width,height) {
+  const posts=(x1,y1,x2,y2,n)=>Array.from({length:n},(_,i)=>{const t=i/(n-1);return `<rect class="fence-post" x="${(x1+(x2-x1)*t-2.5).toFixed(1)}" y="${(y1+(y2-y1)*t-2.5).toFixed(1)}" width="5" height="5" rx="1"/>`;}).join('');
+  const wallPosts=Array.from({length:12},(_,i)=>`<rect x="${44+i*82}" y="5" width="7" height="10" rx="1" fill="#b79166"/>`).join('')+Array.from({length:10},(_,i)=>`<rect x="980" y="${28+i*68}" width="10" height="7" rx="1" fill="#b79166"/>`).join('');
+  const canopy=(x,y,w,h)=>`<g class="map-canopy"><rect x="${x+4}" y="${y+5}" width="${w}" height="${h}" rx="4" fill="#2c3a22" opacity=".14"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#f7f5ee" stroke="#b9b5a6" stroke-width="2"/><path d="M${x+2} ${y+2}L${x+w/2} ${y+h/2}L${x+w-2} ${y+2}M${x+2} ${y+h-2}L${x+w/2} ${y+h/2}L${x+w-2} ${y+h-2}" stroke="#d6d2c4" stroke-width="1.5" fill="none"/></g>`;
+  const palms=[[205,622,.92],[340,644,.82],[492,616,.88],[612,642,.95]].map(([x,y,s])=>`<use href="#map-palm" transform="translate(${x} ${y}) scale(${s})"/>`).join('');
+  const trees=[[260,10,16],[490,12,18],[545,8,15],[605,12,19],[665,10,16],[765,10,17],[845,10,16],[925,12,18],[990,95,15],[992,175,16],[990,260,15],[992,350,16],[990,440,15],[992,535,16],[990,625,15],[12,195,14],[12,285,15],[12,515,14]].map(([x,y,r],i)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${i%2?'#447339':'#568844'}" opacity=".88"/><circle cx="${x-r*.25}" cy="${y-r*.25}" r="${(r*.52).toFixed(1)}" fill="#72a357" opacity=".55"/>`).join('');
+  return `<g class="map-scenery" aria-hidden="true">
+    <rect x="18" y="18" width="960" height="536" rx="14" fill="#e6ddc7"/>
+    <rect x="18" y="18" width="960" height="536" rx="14" fill="url(#map-grain)"/>
+    <rect x="18" y="556" width="698" height="${Math.max(128,height-570)}" rx="12" fill="#dfd0b2"/>
+    <rect x="18" y="556" width="698" height="${Math.max(128,height-570)}" rx="12" fill="url(#map-grain)" opacity=".7"/>
+    <g class="map-trees">${trees}</g>
+    <rect x="18" y="7" width="968" height="8" rx="2" fill="#dfbe96" stroke="#b79166" stroke-width="1.2"/>
+    <rect x="980" y="7" width="9" height="${Math.max(680,height-16)}" rx="2" fill="#dfbe96" stroke="#b79166" stroke-width="1.2"/>
+    ${wallPosts}
+    <path class="map-path-edge" d="M730 22V${height-18}M22 148H730M468 148V272M22 548H730"/>
+    <path class="map-path" d="M730 22V${height-18}M22 148H730M468 148V272M22 548H730"/>
+    <path class="map-path-joints" d="M730 26V${height-20}M26 148H720M468 152V268M26 548H720"/>
+    <line x1="14" y1="22" x2="14" y2="554" stroke="#427a4b" stroke-width="3" stroke-dasharray="6 4"/>
+    <line x1="122" y1="564" x2="700" y2="564" stroke="#b8b2a2" stroke-width="2.5"/>
+    ${posts(126,564,696,564,17)}
+    ${canopy(492,38,68,46)}${canopy(572,46,58,42)}
+    <g class="map-shed"><rect x="36" y="582" width="66" height="46" rx="3" fill="#2c3a22" opacity=".18"/><rect x="32" y="576" width="66" height="46" rx="3" fill="#b84436" stroke="#7d291f" stroke-width="2"/><rect x="32" y="576" width="66" height="23" rx="2" fill="#cf5444" opacity=".55"/><line x1="34" y1="599" x2="96" y2="599" stroke="#f7e3d8" stroke-width="2"/><rect x="108" y="590" width="18" height="18" rx="3" fill="#eef1ec" stroke="#8d9689" stroke-width="1.5"/><circle cx="117" cy="599" r="5" fill="#d2dcd7"/></g>
+    ${palms}
+    <path d="M368 ${height}L392 ${height-24}H542L566 ${height}Z" fill="#d98c5a" stroke="#a65f35" stroke-width="2" opacity=".82"/>
+    <g class="map-gate"><rect x="706" y="${height-28}" width="10" height="10" rx="2" fill="#f7f5ee" stroke="#7c8773" stroke-width="1.5"/><rect x="744" y="${height-28}" width="10" height="10" rx="2" fill="#f7f5ee" stroke="#7c8773" stroke-width="1.5"/><line x1="714" y1="${height-23}" x2="727" y2="${height-32}" stroke="#2b7a43" stroke-width="4" stroke-linecap="round"/><line x1="746" y1="${height-23}" x2="733" y2="${height-32}" stroke="#2b7a43" stroke-width="4" stroke-linecap="round"/></g>
+    <g class="map-entrance"><text x="618" y="${height-18}">Entrance</text><path d="M688 ${height-23}h16m-7-6 7 6-7 6"/></g>
+    <g class="map-compass" transform="translate(676 56)"><circle r="16" fill="#faf7ee" stroke="#b9c3ab" stroke-width="1.5"/><path d="M0-10 4 2 0-1-4 2Z" fill="#2f5633"/><text y="12" font-size="9" font-weight="700">N</text></g>
+  </g>`;
+}
 function gardenMap(compact=false) {
   const house=greenhouse(),plots=mapPlots();
   // A greenhouse view is exactly the greenhouse: the canvas is its walls, with nothing outside to pan to.
@@ -214,22 +244,18 @@ function gardenMap(compact=false) {
     ${editingMap?mapEditorToolbar():''}
     <div class="map-caption"><span class="eyebrow">CUAI / Garden atlas</span><label class="map-picker"><span class="sr-only">Choose a plot</span><select id="map-picker"><option value="">Choose a plot…</option>${[...plots].sort((a,b)=>a.map_slot-b.map_slot).map(p=>`<option value="${p.plot_id}" ${selectedPlot()?.plot_id===p.plot_id?'selected':''}>${p.map_slot?`${p.map_slot} · `:''}${escape(p.plot_code)}</option>`).join('')}</select></label><span>${icon('sprout')} Tap a space. See what’s growing.</span></div>
     <div class="map-viewport"><svg class="map-svg" viewBox="0 0 ${width} ${height}" aria-label="${house?`Beds inside ${escape(house.plot_code)}`:'Garden plots. Drag or use arrow keys to move the map.'}" role="group" tabindex="0">
-      <defs><pattern id="map-grain" width="46" height="46" patternUnits="userSpaceOnUse"><path d="M6 14l2-6 2 6M27 33l2-7 2 7M37 9l1-5 2 5M15 40l1-5 2 5" stroke="#6f9a52" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".45"/></pattern>
-      <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2faf6"/><stop offset=".55" stop-color="#d3ebe2"/><stop offset="1" stop-color="#b9dccf"/></linearGradient>
-      <pattern id="bed-rows" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 7h14" stroke="#3b2a18" opacity=".2" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="5 3"/></pattern>
-      <pattern id="house-ribs" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M17 0v34M0 17h34" stroke="#fff" opacity=".9" stroke-width="2.5"/><path d="M4 12l8-8" stroke="#fff" opacity=".6" stroke-width="2" stroke-linecap="round"/></pattern>
-      <pattern id="nursery-trays" width="18" height="18" patternUnits="userSpaceOnUse"><rect x="2" y="2" width="14" height="14" fill="none" stroke="#2f4a25" opacity=".24" stroke-width="1.5"/></pattern>
+      <defs><pattern id="map-grain" width="46" height="46" patternUnits="userSpaceOnUse"><rect x="8" y="11" width="2.5" height="2.5" rx="1" fill="#9c8a68" opacity=".32"/><rect x="30" y="27" width="2.2" height="2.2" rx="1" fill="#8b7a5b" opacity=".28"/><path d="M21 10l1.5-4 1.5 4M38 38l1.5-4 1.5 4" stroke="#6f8d50" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".38"/></pattern>
+      <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfefd"/><stop offset=".48" stop-color="#e3f2ec"/><stop offset=".52" stop-color="#cfe6dc"/><stop offset="1" stop-color="#bdd9cd"/></linearGradient>
+      <pattern id="bed-rows" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 7h14" stroke="#3b2a18" opacity=".24" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 3"/></pattern>
+      <pattern id="house-ribs" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M14 0v28" stroke="#fff" opacity=".85" stroke-width="2"/><path d="M0 14h28" stroke="#8fb3a2" opacity=".35" stroke-width="1.4"/></pattern>
+      <pattern id="nursery-trays" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#232920" opacity=".22"/><path d="M0 5h10M5 0v10" stroke="#1b2218" opacity=".38" stroke-width="1.2"/></pattern>
       <pattern id="paving" width="40" height="20" patternUnits="userSpaceOnUse"><path d="M0 .5h40M0 10.5h40M.5 0v10M20.5 10v10" stroke="#697162" opacity=".32" fill="none"/></pattern>
+      ${house?'':'<g id="map-palm"><circle cx="2" cy="4" r="13" fill="#2c3a22" opacity=".16"/><path fill="#4b7d33" d="M0 0C-10-4-17-12-16-18-8-14-2-7 0 0ZM0 0C10-4 17-12 16-18 8-14 2-7 0 0ZM0 0C-12 2-19 10-16 16-8 12-2 6 0 0ZM0 0C12 2 19 10 16 16 8 12 2 6 0 0Z"/><path fill="#679e43" d="M0 0C-4-11-3-19 0-21 3-19 4-11 0 0ZM0 0C-4 11-3 19 0 21 3 19 4 11 0 0Z"/><circle r="3" fill="#82683e"/></g>'}
       <g id="map-seedling"><path fill="#2f6b2c" d="M-1 0C-2-8-1-14 0-20 1-14 2-8 1 0Z"/><path fill="#3f8a35" d="M0-16C-10-16-17-22-18-32-8-33 0-26 0-16ZM0-20C8-20 14-26 15-34 6-35 0-29 0-20Z"/></g>
       <g id="map-plant"><path fill="#2f6b2c" d="M0 0C-20-5-30-24-20-42-8-34-2-16 0 0Z"/><path fill="#3a7d30" d="M0 0C20-5 30-24 20-42 8-34 2-16 0 0Z"/><path fill="#4c9a3d" d="M0 0C-11-14-11-38 0-54 11-38 11-14 0 0Z"/></g></defs>
       <g class="map-world">
-        <rect class="map-ground" x="0" y="0" width="${width}" height="${height}" rx="${house?0:28}"/>
-        <rect class="map-grain" x="0" y="0" width="${width}" height="${height}" fill="url(#map-grain)" rx="${house?0:28}"/>
-        ${house?greenhouseOutline(house,plots):''}
-        ${house?'':`<path class="map-path-edge" d="M730 10V680M20 145H730M450 145V275M20 540H730"/>
-        <path class="map-path" d="M730 10V680M20 145H730M450 145V275M20 540H730"/>
-
-        <g class="map-entrance"><text x="638" y="674">Entrance</text><path d="M713 669h17m-8-7 8 7-8 7"/></g>`}
+        <rect class="map-ground" x="0" y="0" width="${width}" height="${height}" rx="${house?0:24}"/>
+        ${house?greenhouseOutline(house,plots):mapScenery(width,height)}
         ${plots.map(mapPlotMarkup).join('')}
       </g>
     </svg></div>
@@ -269,6 +295,7 @@ function mapPlotMarkup(p) {
             <rect class="plot-texture" x="${x*10+4}" y="${y*7+4}" width="${w*10-8}" height="${h*7-8}" rx="5" fill="url(#${texture})"/>
             ${plotPlants(c,[x,y,w,h],thin,hasCode)}
             ${houseBeds}
+            ${isGreenhouse(p)?`<line class="house-ridge" x1="${w*10>=h*7?x*10+6:(x+w/2)*10}" y1="${w*10>=h*7?(y+h/2)*7:y*7+6}" x2="${w*10>=h*7?(x+w)*10-6:(x+w/2)*10}" y2="${w*10>=h*7?(y+h/2)*7:(y+h)*7-6}"/>`:''}
             <text class="map-plot-label ${thin?'thin':''}" x="${thin?x*10+12:(x+w/2)*10}" y="${(y+h/2)*7+(thin?7:5)}">${hasCode?`<tspan class="map-plot-slot">${slot} · </tspan>`:''}${escape(p.plot_code)}</text>
             ${h>=14?`<text class="map-bed-caption" x="${(x+w/2)*10}" y="${(y+h/2)*7+28}">${escape(w<16&&c?c.crop_name:caption)}</text>`:''}
             ${status==='care'||status==='missed'?`<g class="plot-task-alert"><rect x="${(x+w)*10-21}" y="${y*7-8}" width="26" height="26"/><text x="${(x+w)*10-8}" y="${y*7+10}">!</text></g>`:''}
@@ -581,16 +608,16 @@ function taskDetails(t) {
   const adjustments=state.adjustments.filter(a=>a.task_id===t.task_id);
   const messages=(state.messages||[]).filter(m=>m.task_id===t.task_id);
   const completionHint=!isAdmin()&&pending&&own&&!due?(t.scheduled_date>state.today?`<p class="muted task-note">Scheduled for ${fmt(t.scheduled_date)} — you can mark it complete on that day.</p>`:'<p class="muted task-note">Overdue tasks can no longer be completed.</p>'):'';
-  return `<details class="task-item" ${Number(new URLSearchParams(location.search).get('task'))===t.task_id?'open':''}><summary><span class="task-symbol">${icon(t.task_type==='Manual watering'?'drop':'tasks')}</span><span class="task-identity"><strong>${escape(t.task_type)}</strong><span>${escape(t.plot_code)} · ${escape(t.assigned_staff||'Unassigned')}</span></span><span class="task-due">${escape(t.scheduled_date>state.today?fmt(t.scheduled_date):taskDateLabel(t.scheduled_date,state.today))}<small>${clock(t.scheduled_time)}</small><small>${t.scheduled_date<=state.today?fmt(t.scheduled_date):''}</small></span>${needsCover(t,state.today)?badge('Needs cover','amber'):''}${pending?badge(t.scheduled_date<state.today?'Overdue':'Open','amber'):statusBadge(t.status)}<span class="task-chevron" aria-hidden="true">⌄</span></summary><div class="task-detail"><p><a href="plot-info.html?id=${t.plot_id}">Open ${escape(t.plot_code)}</a> · ${escape(t.zone)}</p>${t.substitute_staff?`<p class="reason"><strong>${t.covered_for?`Taken over from ${escape(t.covered_for)} by`:'Covered by'} ${escape(t.substitute_staff)}</strong><br>${escape(t.takeover_reason)}<br>${t.is_flagged_for_admin?'Awaiting admin review':'Reviewed by admin'}</p>`:''}${adjustments.map(a=>`<p class="reason"><strong>${escape(a.action)} · ${escape(a.full_name)}</strong><br>${escape(a.reason)}<br>${escape(a.previous_schedule)}${a.new_schedule?` → ${escape(a.new_schedule)}`:''}</p>`).join('')}${messages.map(m=>`<p class="reason"><strong>${isAdmin()?escape(m.full_name):'Your message'}</strong> · ${escape(timestampLabel(m.created_at))}<br>${escape(m.message)}${m.admin_reply?`<br><strong>Reply from ${escape(m.replied_by_name||'Admin')}</strong><br>${escape(m.admin_reply)}`:''}</p>`).join('')}${completionHint}<div class="actions">${pending&&own&&!isAdmin()&&due?button('Mark complete','complete',t.task_id,'small','check'):''}${pending&&(own||isAdmin())&&t.scheduled_date>=state.today&&!t.needs_cover?button('Request cover','request-cover',t.task_id,'secondary small'):''}${pending&&own&&!isAdmin()&&t.task_type==='Manual watering'?button('Weather adjustment','adjust',t.task_id,'secondary small'):''}${pending&&isAdmin()?button('Reassign','task-assignment',t.task_id,'text')+button('Delete','remove-task',t.task_id,'text danger'):''}${!isAdmin()&&(own||t.substitute_staff_id===state.user.user_id)?button('Message admin','task-message',t.task_id,'secondary small'):''}</div></div></details>`;
+  return `<details class="task-item" ${Number(new URLSearchParams(location.search).get('task'))===t.task_id?'open':''}><summary><span class="task-symbol">${icon(t.task_type==='Manual watering'?'drop':'tasks')}</span><span class="task-identity"><strong>${escape(t.task_type)}</strong><span>${escape(t.plot_code)} · ${escape(t.assigned_staff||'Unassigned')}</span></span><span class="task-due">${escape(t.scheduled_date>state.today?fmt(t.scheduled_date):taskDateLabel(t.scheduled_date,state.today))}<small>${clock(t.scheduled_time)}</small><small>${t.scheduled_date<=state.today?fmt(t.scheduled_date):''}</small></span>${needsCover(t,state.today)?badge('Needs cover','amber'):''}${pending?badge(t.scheduled_date<state.today?'Overdue':'Assigned','amber'):statusBadge(t.status)}<span class="task-chevron" aria-hidden="true">⌄</span></summary><div class="task-detail"><p><a href="plot-info.html?id=${t.plot_id}">Open ${escape(t.plot_code)}</a> · ${escape(t.zone)}</p>${t.substitute_staff?`<p class="reason"><strong>${t.covered_for?`Taken over from ${escape(t.covered_for)} by`:'Covered by'} ${escape(t.substitute_staff)}</strong><br>${escape(t.takeover_reason)}<br>${t.is_flagged_for_admin?'Awaiting admin review':'Reviewed by admin'}</p>`:''}${adjustments.map(a=>`<p class="reason"><strong>${escape(a.action)} · ${escape(a.full_name)}</strong><br>${escape(a.reason)}<br>${escape(a.previous_schedule)}${a.new_schedule?` → ${escape(a.new_schedule)}`:''}</p>`).join('')}${messages.map(m=>`<p class="reason"><strong>${isAdmin()?escape(m.full_name):'Your message'}</strong> · ${escape(timestampLabel(m.created_at))}<br>${escape(m.message)}${m.admin_reply?`<br><strong>Reply from ${escape(m.replied_by_name||'Admin')}</strong><br>${escape(m.admin_reply)}`:''}</p>`).join('')}${completionHint}<div class="actions">${pending&&own&&!isAdmin()&&due?button('Mark complete','complete',t.task_id,'small','check'):''}${pending&&(own||isAdmin())&&t.scheduled_date>=state.today&&!t.needs_cover?button('Request cover','request-cover',t.task_id,'secondary small'):''}${pending&&own&&!isAdmin()&&t.task_type==='Manual watering'?button('Weather adjustment','adjust',t.task_id,'secondary small'):''}${pending&&isAdmin()?button('Reassign','task-assignment',t.task_id,'text')+button('Delete','remove-task',t.task_id,'text danger'):''}${!isAdmin()&&(own||t.substitute_staff_id===state.user.user_id)?button('Message admin','task-message',t.task_id,'secondary small'):''}</div></div></details>`;
 }
 function tasksPage() {
   const scoped=state.tasks.filter(t=>isAdmin()?(staffFilter==='all'||String(t.assigned_staff_id)===staffFilter):t.assigned_staff_id===state.user.user_id);
   const filtered=scoped.filter(t=>match([t.task_type,t.plot_code,t.assigned_staff||'',t.substitute_staff||''])&&(taskFilter==='Done'?recentlyDone(t,state.today):taskFilter==='Missed'?isMissed(t,state.today):t.status==='Pending'));
-  const tasks=!isAdmin()&&taskFilter==='Open'?orderStaffTasks(filtered,state.today):filtered;
+  const tasks=!isAdmin()&&taskFilter==='Assigned'?orderStaffTasks(filtered,state.today):filtered;
   const pages=Math.max(1,Math.ceil(tasks.length/PAGE_SIZE)),page=Math.min(taskPage,pages);
   const visible=tasks.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
-  const quietToday=!isAdmin()&&taskFilter==='Open'&&!search&&!scoped.some(t=>t.status==='Pending'&&t.scheduled_date<=state.today);
-  return heading('Maintenance tasks','Every care job with its date and who does it. Overdue work is shown first.',isAdmin()?button('Schedule task','new-task','','','plus'):'')+`<section class="task-board"><div class="task-toolbar">${filters(['Open','Missed','Done'],taskFilter,'task-filter')}${!isAdmin()?'My tasks':`<label class="task-scope">Show<select id="staff-filter"><option value="all">All team assignments</option>${options(state.users.filter(u=>u.role==='Staff'),'user_id','full_name',staffFilter)}</select></label>`}</div>${taskFilter==='Done'?'<p class="muted task-note">Done tasks clear from this list after 7 days. They stay in Task reports.</p>':taskFilter==='Missed'?'<p class="muted task-note">Missed tasks are deleted 7 days after their date, including from Task reports.</p>':''}${quietToday?empty('Nothing due today. Your garden is in good hands.'):''}${visible.map(taskDetails).join('')||(!quietToday?empty('No '+taskFilter.toLowerCase()+' tasks match this view.'):'')}${pager(page,pages,'task-page',tasks.length)}</section>${isAdmin()?'<button class="task-fab" data-action="new-task" aria-label="Schedule a task">'+icon('plus')+'</button>':''}`;
+  const quietToday=!isAdmin()&&taskFilter==='Assigned'&&!search&&!scoped.some(t=>t.status==='Pending'&&t.scheduled_date<=state.today);
+  return heading('Maintenance tasks','Every care job with its date and who does it. Overdue work is shown first.',isAdmin()?button('Schedule task','new-task','','','plus'):'')+`<section class="task-board"><div class="task-toolbar">${filters(['Assigned','Missed','Done'],taskFilter,'task-filter')}${!isAdmin()?'My tasks':`<label class="task-scope">Show<select id="staff-filter"><option value="all">All team assignments</option>${options(state.users.filter(u=>u.role==='Staff'),'user_id','full_name',staffFilter)}</select></label>`}</div>${taskFilter==='Done'?'<p class="muted task-note">Done tasks clear from this list after 7 days. They stay in Task reports.</p>':taskFilter==='Missed'?'<p class="muted task-note">Missed tasks are deleted 7 days after their date, including from Task reports.</p>':''}${quietToday?empty('Nothing due today. Your garden is in good hands.'):''}${visible.map(taskDetails).join('')||(!quietToday?empty('No '+taskFilter.toLowerCase()+' tasks match this view.'):'')}${pager(page,pages,'task-page',tasks.length)}</section>${isAdmin()?'<button class="task-fab" data-action="new-task" aria-label="Schedule a task">'+icon('plus')+'</button>':''}`;
 }
 function reportNote(t) {
   if(t.covered_for)return `Taken over from ${t.covered_for}${t.takeover_reason?`: ${t.takeover_reason}`:''}`;
@@ -742,7 +769,7 @@ function updateBell() {
 function help() {
   const admin=isAdmin(),pages={
     dashboard:['Overview',['See what needs doing today.','Tap any item to open it.']],
-    tasks:['Maintenance tasks',['Open = to do. Missed = overdue, deleted 7 days after its date. Done = last 7 days.',admin?'Tap a task to reassign or delete it.':'Tap a task to mark it done or ask for cover.']],
+    tasks:['Maintenance tasks',['Assigned = to do. Missed = overdue, deleted 7 days after its date. Done = last 7 days.',admin?'Tap a task to reassign or delete it.':'Tap a task to mark it done or ask for cover.']],
     plots:['Garden plots',['Colour shows status: red missed, yellow due today, green growing, brown vacant.','Tap a plot to see its crop. Tap a greenhouse to see its beds.',...(admin?['Edit map: drag to move, drag a corner to resize.']:[])]],
     inventory:['Crop information',['Look up crop varieties and growing notes.']],
     reports:['Task reports',['See who finished, missed or covered tasks.']],
@@ -770,7 +797,7 @@ document.addEventListener('click',async event=>{
   const profileMenu=$('#profile-menu');
   if(profileMenu&&!event.target.closest('.profile-wrap')){profileMenu.hidden=true;$('.profile').setAttribute('aria-expanded','false');}
   const anchor=event.target.closest('a');
-  if(anchor?.dataset.taskDate){taskFilter=anchor.dataset.taskDate<state.today?'Missed':'Open';staffFilter='all';}
+  if(anchor?.dataset.taskDate){taskFilter=anchor.dataset.taskDate<state.today?'Missed':'Assigned';staffFilter='all';}
   if(anchor?.dataset.summary){taskFilter=anchor.dataset.summary;staffFilter='all';}
   if(anchor&&state&&!anchor.hasAttribute('download')&&!anchor.pathname.startsWith('/api/')&&!['/','/index.html','/login.html'].includes(anchor.pathname)&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey&&anchor.origin===location.origin) {event.preventDefault();$('#modal')?.close();navigate(anchor.getAttribute('href'));return;}
   const target=event.target.closest('[data-action]');if(!target)return;
@@ -808,7 +835,7 @@ document.addEventListener('click',async event=>{
     if(action==='calendar-month'){calendarOffset+=Number(id);calendarDate='';renderMain();return;}
     if(action==='calendar-day'){calendarDate=calendarDate===id?'':id;renderMain();return;}
     if(action==='calendar-clear'){calendarDate='';renderMain();return;}
-    if(action==='my-tasks'){$('#modal').close();taskFilter='Open';navigate('tasks.html');return;}
+    if(action==='my-tasks'){$('#modal').close();taskFilter='Assigned';navigate('tasks.html');return;}
     if(action==='help'){help();return;}
     if(action==='notifications'){notifications();return;}
     if(action==='read-invite'){target.disabled=true;await api('read-invite',{invite_id:Number(id)});await refresh();notifications();return;}

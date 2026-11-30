@@ -52,11 +52,12 @@ test('default task list shows overdue work without date groups for both roles',(
   for(const role of ['Staff','Admin']) {
     const render=page(role),html=render('tasksPage()');
     assert.match(html,/GH-01/);assert.match(html,/1 day overdue/);
-    assert.doesNotMatch(html,/task-group|This week|Next week|data-id="Assigned"/);
+    assert.match(html,/data-id="Assigned"/);
+    assert.doesNotMatch(html,/task-group|This week|Next week|data-id="Open"/);
   }
   const render=page();
   assert.match(render('state.tasks=[];tasksPage()'),/Nothing due today/);
-  assert.match(render("state.tasks=[{task_id:5,plot_id:1,plot_code:'FUTURE',task_type:'Harvest',assigned_staff_id:2,status:'Pending',scheduled_date:'2026-10-24',scheduled_time:'09:00'}];tasksPage()"),/Nothing due today.*FUTURE/s);
+  assert.match(render("state.tasks=[{task_id:5,plot_id:1,plot_code:'FUTURE',task_type:'Harvest',assigned_staff_id:2,status:'Pending',scheduled_date:'2026-10-24',scheduled_time:'09:00'}];tasksPage()"),/Nothing due today.*FUTURE.*>Assigned</s);
 });
 
 test('both roles have four care drilldowns and admins have labeled daily progress',()=>{
@@ -274,4 +275,16 @@ test('admins can reply to staff messages and staff see replies in tasks and noti
   assert.match(detail,/Valve leaking.*Reply from CUAI Admin.*Shut off line B/s);
   const notif=staff(`let html='';document.querySelector=s=>s==='#modal'?{open:true,set innerHTML(v){html=v},showModal(){}}:null;localStorage={getItem(){return '[]'},setItem(){}};state.messages=[${JSON.stringify(replied)}];notifications();html`);
   assert.match(notif,/Admin replies.*Shut off line B.*data-action="read-reply" data-id="7"/s);
+});
+
+test('garden map renders aerial campus scenery outside greenhouses only',()=>{
+  const render=page('Staff');
+  render(`state.plots=[{plot_id:30,plot_code:'GH-01',zone:'Greenhouse',map_slot:26,occupancy_status:'Vacant'}]`);
+  const map=render('gardenMap()');
+  assert.match(map,/class="map-scenery"/);
+  assert.match(map,/class="map-shed"/);
+  assert.match(map,/class="map-gate"/);
+  assert.match(map,/class="house-ridge"/);
+  const inside=render("location.search='?greenhouse=30';gardenMap()");
+  assert.doesNotMatch(inside,/class="map-scenery"|<circle/);
 });

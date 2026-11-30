@@ -988,7 +988,7 @@ export function createHandler(dbPool, { today = gardenDate, secure = false } = {
         const where = ['(? OR t.assigned_staff_id=?)'];
         const args = [isAdmin, user.user_id];
         if (staffId) { where.push('t.assigned_staff_id=?'); args.push(staffId); }
-        if (status === 'Open') { where.push("t.status='Pending'"); }
+        if (status === 'Open' || status === 'Assigned') { where.push("t.status='Pending'"); }
         else if (status === 'Missed') { where.push("(t.status='Missed' OR (t.status='Pending' AND t.scheduled_date<?))"); args.push(currentToday); }
         else if (status === 'Done') { where.push("t.status IN ('Completed','Skipped')"); }
         if (q) {

@@ -2330,22 +2330,26 @@ button:focus-visible,a:focus-visible {outline:3px solid #284d36;outline-offset:3
 .garden-map {background:#fff;border-color:#d9e2cd;box-shadow:0 1px 2px #263e2c0d,0 8px 24px #263e2c0f}
 .map-caption {padding:16px 22px;background:linear-gradient(#fff,#fafcf6)}
 .map-caption .eyebrow {font-weight:650;color:#2f4627}
-.map-viewport,.greenhouse-view .map-viewport {background:#d3e4bd;overscroll-behavior:contain}
+.map-viewport,.greenhouse-view .map-viewport {background:#c7d8b3;overscroll-behavior:contain}
 .map-viewport {overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;cursor:grab;user-select:none}
 .map-viewport.panning {cursor:grabbing}
 .map-svg {width:calc(100% * var(--map-zoom,1));height:calc(100% * var(--map-zoom,1));min-width:100%;min-height:100%;touch-action:pan-x pan-y}
 .editing-map .map-plot {touch-action:none}
 .greenhouse-view .map-viewport {overflow:hidden;touch-action:auto;cursor:default}
 .greenhouse-view .map-svg {width:100%;height:auto;min-width:0;min-height:0;touch-action:auto}
-.map-ground {fill:#d3e4bd}
-.map-path-edge {stroke:#c3b48d;stroke-width:30;stroke-linecap:round}
-.map-path {stroke:#f2ead6;stroke-width:22;stroke-linecap:round}
-.map-entrance text {font-weight:650;fill:#2f4627}.map-entrance path {stroke:#2f4627;stroke-width:2.5}
+.map-ground {fill:#c7d8b3}
+.map-scenery {pointer-events:none}
+.fence-post {fill:#fffef9;stroke:#979181;stroke-width:1}
+.map-path-edge {stroke:#c2baaa;stroke-width:30;stroke-linecap:round}
+.map-path {stroke:#f4f2eb;stroke-width:22;stroke-linecap:round}
+.map-path-joints {stroke:#d5d0c4;stroke-width:20;stroke-dasharray:2 26;fill:none;opacity:.65}
+.map-entrance text {font-weight:700;fill:#244828;paint-order:stroke;stroke:#f4f2eb;stroke-width:4px}.map-entrance path {stroke:#244828;stroke-width:2.5}
+.house-ridge {stroke:#fff;stroke-width:3.5;stroke-linecap:round;opacity:.9;pointer-events:none}
 .plot-shape {fill:#c8a47a;stroke:#6f4f33;stroke-width:5;stroke-dasharray:none;rx:6px;filter:drop-shadow(0 4px 3px #2f3d2233)}
 .map-plot.status-growing .plot-shape,.house-bed.status-growing {fill:#9fd07a}
 .map-plot.status-care .plot-shape,.house-bed.status-care {fill:#f6c945}
 .map-plot.status-missed .plot-shape,.house-bed.status-missed {fill:#ee8467}
-.map-plot.nursery .plot-shape {stroke:#4f6b3a}
+.map-plot.nursery .plot-shape {stroke:#333c2e;stroke-width:4.5}
 .map-plot.house .plot-shape {fill:url(#glass);stroke:#4d7f6c;stroke-width:4}
 .map-plot.house .plot-texture {opacity:.8}
 .map-plot.space .plot-shape {stroke:#8b9085;stroke-width:3}
@@ -2365,7 +2369,8 @@ button:focus-visible,a:focus-visible {outline:3px solid #284d36;outline-offset:3
 .map-key span:before {width:14px;height:14px;border-radius:4px;margin-right:7px}
 .map-key .key-vacant:before {background:#c8a47a;box-shadow:inset 0 0 0 2px #6f4f33}
 .map-key .key-growing:before {background:#9fd07a}.map-key .key-care:before,.map-key .key-alert:before {background:#f6c945}.map-key .key-missed:before {background:#ee8467}
-.map-key .key-house:before {background:linear-gradient(135deg,#f2faf6,#b9dccf);box-shadow:inset 0 0 0 2px #4d7f6c;border:0}
+.map-key .key-house:before {background:linear-gradient(180deg,#fbfefd,#bdd9cd);box-shadow:inset 0 0 0 2px #4d7f6c;border:0}
+.map-key .key-nursery:before {background:repeating-linear-gradient(0deg,#3c4536 0 2px,#596452 2px 4px);box-shadow:inset 0 0 0 2px #2a3126}
 .map-key .key-alert:before {border-radius:50%}
 .greenhouse-bed {border-radius:8px;background:#f3f8ee;border-color:#c9d7bb;transition:border-color .2s,background .2s}
 .greenhouse-bed:hover {background:#e8f1df;border-color:#7f9b68}
