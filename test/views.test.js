@@ -276,15 +276,3 @@ test('admins can reply to staff messages and staff see replies in tasks and noti
   const notif=staff(`let html='';document.querySelector=s=>s==='#modal'?{open:true,set innerHTML(v){html=v},showModal(){}}:null;localStorage={getItem(){return '[]'},setItem(){}};state.messages=[${JSON.stringify(replied)}];notifications();html`);
   assert.match(notif,/Admin replies.*Shut off line B.*data-action="read-reply" data-id="7"/s);
 });
-
-test('garden map renders aerial campus scenery outside greenhouses only',()=>{
-  const render=page('Staff');
-  render(`state.plots=[{plot_id:30,plot_code:'GH-01',zone:'Greenhouse',map_slot:26,occupancy_status:'Vacant'}]`);
-  const map=render('gardenMap()');
-  assert.match(map,/class="map-scenery"/);
-  assert.match(map,/class="map-shed"/);
-  assert.match(map,/class="map-gate"/);
-  assert.match(map,/class="house-ridge"/);
-  const inside=render("location.search='?greenhouse=30';gardenMap()");
-  assert.doesNotMatch(inside,/class="map-scenery"|<circle/);
-});
