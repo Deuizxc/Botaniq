@@ -183,12 +183,12 @@ test('pagination controls appear on large task lists and staff get completion hi
   assert.match(staff("state.tasks[0].scheduled_date='2026-10-25';taskDetails(state.tasks[0])"),/you can mark it complete on that day/);
 });
 
-test('crop edit, direct plot crop actions, backup/restore controls, and SDG alignment are rendered appropriately',()=>{
+test('crop edit, direct plot crop actions, and backup/restore controls are rendered appropriately',()=>{
   const admin=page('Admin'),staff=page('Staff');
   assert.match(admin('inventoryPage()'),/data-action="edit-plant"/);
   assert.doesNotMatch(staff('inventoryPage()'),/data-action="edit-plant"/);
   assert.match(admin('staffPage()'),/href="\/api\/backup"/);assert.match(admin('staffPage()'),/data-action="restore-backup"/);
-  assert.match(admin("let html='';document.querySelector=()=>({set innerHTML(v){html=v}});renderLanding();html"),/SDG 2.*SDG 11.*SDG 12/s);
+  assert.doesNotMatch(admin("let html='';document.querySelector=()=>({set innerHTML(v){html=v}});renderLanding();html"),/SDG/i);
   const overview=admin("html='';location.search='?id=1';state.plots=[{plot_id:1,plot_code:'OP-01',zone:'Outdoor',occupancy_status:'Vacant'}];state.nutrients=[];document.querySelector=s=>s==='#plot-inspector'?{set hidden(v){},set innerHTML(v){html=v}}:null;renderPlotInspector();html");
   assert.match(overview,/Plant a crop/);
   const staffOverview=staff("let html='';location.search='?id=1';state.plots=[{plot_id:1,plot_code:'OP-01',zone:'Outdoor',occupancy_status:'Vacant'}];state.nutrients=[];document.querySelector=s=>s==='#plot-inspector'?{set hidden(v){},set innerHTML(v){html=v}}:null;renderPlotInspector();html");
