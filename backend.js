@@ -107,7 +107,8 @@ const BACKUP_TABLES = [
   ['nutrient_logs', 'log_id', ['log_id', 'plot_id', 'staff_id', 'application_date', 'nutrient_type', 'product', 'notes', 'task_id', 'applied_at']],
   ['plot_entries', 'entry_id', ['entry_id', 'plot_id', 'cycle_id', 'description', 'watered_at', 'harvested_at', 'fertilizer', 'fertilized_at', 'recorded_at', 'recorded_by']],
   ['task_messages', 'message_id', ['message_id', 'task_id', 'staff_id', 'message', 'created_at', 'read_at', 'admin_reply', 'replied_at', 'replied_by', 'reply_read_at']],
-  ['coverage_invites', 'invite_id', ['invite_id', 'task_id', 'staff_id', 'is_read']]
+  ['coverage_invites', 'invite_id', ['invite_id', 'task_id', 'staff_id', 'is_read']],
+  ['map_paths', 'path_id', ['path_id', 'x1', 'y1', 'x2', 'y2']]
 ];
 
 // Convert "?" placeholders into PostgreSQL "$1, $2, ..."
@@ -167,7 +168,7 @@ async function migrateGardenMap(client) {
     await client.query(readFileSync(join(ROOT, 'migrations/001-garden-map.sql'), 'utf8'));
     await client.query("INSERT INTO schema_migrations(name) VALUES('001-garden-map')");
   }
-  for (const name of ['002-accounts', '003-task-care', '004-crop-varieties', '005-map-editor', '006-plot-photos', '007-greenhouse-care', '008-task-coverage', '009-reports-and-demo-admin', '010-push', '011-remove-crop', '012-garden-crops', '013-restore-map-05', '014-place-map-05', '015-indexes', '016-message-replies', '017-photo-map-layout']) {
+  for (const name of ['002-accounts', '003-task-care', '004-crop-varieties', '005-map-editor', '006-plot-photos', '007-greenhouse-care', '008-task-coverage', '009-reports-and-demo-admin', '010-push', '011-remove-crop', '012-garden-crops', '013-restore-map-05', '014-place-map-05', '015-indexes', '016-message-replies', '017-photo-map-layout', '018-map-paths']) {
     const done = await client.query('SELECT name FROM schema_migrations WHERE name=$1', [name]);
     if (!done.rows.length) {
       await client.query(readFileSync(join(ROOT, `migrations/${name}.sql`), 'utf8'));
@@ -547,6 +548,19 @@ export function createHandler(dbPool, { today = gardenDate, secure = false } = {
       return {assignedStaff,type,scheduled,plotCode:p.plot_code};
       });
       await pushTo(made.assignedStaff,'New task assigned',`${made.type} · ${made.plotCode} on ${made.scheduled}`);
+    } else if (path === '/api/map-path') {
+      admin(user);
+      const pts = [b.x1, b.y1, b.x2, b.y2].map(Number);
+      if (pts.some(n => !Number.isFinite(n))) fail('Path coordinates are required.');
+      const [x1, y1, x2, y2] = pts.map(n => Math.round(n * 10) / 10);
+      if (x1 < 0 || x1 > 1000 || x2 < 0 || x2 > 1000 || y1 < 0 || y1 > 7000 || y2 < 0 || y2 > 7000) fail('Path must stay inside the map.');
+      if (Math.hypot(x2 - x1, y2 - y1) < 15) fail('Drag a little further to draw a path.');
+      const row = await baseDb.get('INSERT INTO map_paths(x1,y1,x2,y2) VALUES(?,?,?,?) RETURNING path_id', x1, y1, x2, y2);
+      return { ok: true, path_id: row.path_id };
+    } else if (path === '/api/remove-map-path') {
+      admin(user);
+      const result = await baseDb.run('DELETE FROM map_paths WHERE path_id=?', identifier(b.path_id));
+      if (!result.changes) fail('Path not found.', 404);
     } else if (path === '/api/remove-task') {
       admin(user);
       const r = await baseDb.run("DELETE FROM maintenance_tasks WHERE task_id=? AND status='Pending'", identifier(b.task_id));
@@ -1014,7 +1028,7 @@ export function createHandler(dbPool, { today = gardenDate, secure = false } = {
         const currentToday = today();
         const cutoff = shiftDays(currentToday, -42);
 
-        const [plots, plants, users, cycles, tasks, adjustments, nutrients, entries, messages, invites] = await Promise.all([
+        const [plots, plants, users, cycles, tasks, adjustments, nutrients, entries, messages, invites, paths] = await Promise.all([
           baseDb.all('SELECT plot_id,plot_code,zone,parent_plot_id,occupancy_status,map_slot,map_x,map_y,map_w,map_h,map_revision,removed_at,photo_version,(photo_data IS NOT NULL) AS has_photo FROM plots ORDER BY plot_code'),
           baseDb.all('SELECT * FROM plants ORDER BY crop_name'),
           baseDb.all(`SELECT user_id,full_name,role,active${isAdmin ? ',email' : ''} FROM users WHERE removed_at IS NULL ORDER BY full_name`),
@@ -1032,7 +1046,8 @@ export function createHandler(dbPool, { today = gardenDate, secure = false } = {
           baseDb.all('SELECT m.*,u.full_name,r.full_name AS replied_by_name,p.plot_code,t.task_type FROM task_messages m JOIN users u ON m.staff_id=u.user_id LEFT JOIN users r ON m.replied_by=r.user_id JOIN maintenance_tasks t ON m.task_id=t.task_id JOIN plots p ON t.plot_id=p.plot_id WHERE (? OR m.staff_id=?) ORDER BY m.message_id DESC', isAdmin, user.user_id),
           isAdmin ? [] : baseDb.all(`SELECT i.invite_id,i.task_id,i.is_read,t.task_type,t.scheduled_date,t.scheduled_time,p.plot_code
             FROM coverage_invites i JOIN maintenance_tasks t USING(task_id) JOIN plots p USING(plot_id)
-            WHERE i.staff_id=? AND t.status='Pending' AND t.scheduled_date>=? ORDER BY i.invite_id DESC`,user.user_id,currentToday)
+            WHERE i.staff_id=? AND t.status='Pending' AND t.scheduled_date>=? ORDER BY i.invite_id DESC`,user.user_id,currentToday),
+          baseDb.all('SELECT path_id,x1,y1,x2,y2 FROM map_paths ORDER BY path_id')
         ]);
 
         json({
@@ -1047,7 +1062,7 @@ export function createHandler(dbPool, { today = gardenDate, secure = false } = {
           adjustments,
           nutrients,
           entries,
-          messages, invites,
+          messages, invites, paths,
           push_key: process.env.VAPID_PUBLIC_KEY || null
         });
         return;

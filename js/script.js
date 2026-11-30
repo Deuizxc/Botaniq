@@ -31,8 +31,10 @@ const PAGE_SIZE = 15;
 let mapPan = {x:0,y:0};
 let reportKind = 'Weekly', reportOffset = 0, reportStaff = 'all';
 const pageNames = {dashboard:'Overview',plots:'Garden plots',tasks:'Maintenance tasks',reports:'Task reports',inventory:'Crop information',staff:'Staff & access',nutrients:'Nutrient log'};
-let editingMap=false, mapPlacing=false, mapEditId=null, mapSaving=false, mapExtent=100, mapWidth=100;
+let editingMap=false, mapPlacing=false, mapDrawingPath=false, mapEditId=null, mapEditPathId=null, mapSaving=false, mapExtent=100, mapWidth=100;
 const activePlots=()=>state.plots.filter(p=>!p.removed_at);
+const DEFAULT_PATHS=[{path_id:1,x1:730,y1:10,x2:730,y2:680},{path_id:2,x1:20,y1:145,x2:730,y2:145},{path_id:3,x1:450,y1:145,x2:450,y2:275},{path_id:4,x1:20,y1:540,x2:730,y2:540}];
+const mapPaths=()=>state.paths??DEFAULT_PATHS;
 let plotTab = 'overview', editingPlot = false, historyQuery = '', historyFertilizer = 'all', historyFrom = '', historyTo = '';
 const selectedPlot = () => state?.plots.find(p => p.plot_id === Number(new URLSearchParams(location.search).get('id')));
 const greenhouse = () => state?.plots.find(p => isGreenhouse(p) && p.plot_id === (selectedPlot()?.parent_plot_id || Number(new URLSearchParams(location.search).get('greenhouse'))));
@@ -210,7 +212,8 @@ function gardenMap(compact=false) {
   // A greenhouse view is exactly the greenhouse: the canvas is its walls, with nothing outside to pan to.
   const [frameW,frameH]=house?greenhouseFrame(house):[100,100],width=frameW*10;
   const height=(house?frameH:editingMap?mapExtent:Math.max(100,...plots.map(p=>{const [,y,,h]=plotBounds(p);return y+h+5;})))*7;
-  return `<section class="garden-map ${house?'greenhouse-view':''} ${compact?'compact':''} ${editingMap?'editing-map':''} ${mapPlacing?'placing-plot':''}" aria-label="Interactive garden map">
+  const pathD=mapPaths().map(p=>`M${p.x1} ${p.y1}L${p.x2} ${p.y2}`).join('');
+  return `<section class="garden-map ${house?'greenhouse-view':''} ${compact?'compact':''} ${editingMap?'editing-map':''} ${mapPlacing?'placing-plot':''} ${mapDrawingPath?'drawing-path':''}" aria-label="Interactive garden map">
     ${editingMap?mapEditorToolbar():''}
     <div class="map-caption"><span class="eyebrow">CUAI / Garden atlas</span><label class="map-picker"><span class="sr-only">Choose a plot</span><select id="map-picker"><option value="">Choose a plot…</option>${[...plots].sort((a,b)=>a.map_slot-b.map_slot).map(p=>`<option value="${p.plot_id}" ${selectedPlot()?.plot_id===p.plot_id?'selected':''}>${p.map_slot?`${p.map_slot} · `:''}${escape(p.plot_code)}</option>`).join('')}</select></label><span>${icon('sprout')} Tap a space. See what’s growing.</span></div>
     <div class="map-viewport"><svg class="map-svg" viewBox="0 0 ${width} ${height}" aria-label="${house?`Beds inside ${escape(house.plot_code)}`:'Garden plots. Drag or use arrow keys to move the map.'}" role="group" tabindex="0">
@@ -226,10 +229,8 @@ function gardenMap(compact=false) {
         <rect class="map-ground" x="0" y="0" width="${width}" height="${height}" rx="${house?0:28}"/>
         <rect class="map-grain" x="0" y="0" width="${width}" height="${height}" fill="url(#map-grain)" rx="${house?0:28}"/>
         ${house?greenhouseOutline(house,plots):''}
-        ${house?'':`<path class="map-path-edge" d="M265 180V312H970M865 312V680"/>
-        <path class="map-path" d="M265 180V312H970M865 312V680"/>
-
-        <g class="map-entrance"><text x="890" y="666">Entrance</text><path d="M865 678v-22m-7 8 7-8 7 8"/></g>`}
+        ${house?'':`${pathD?`<path class="map-path-edge" d="${pathD}"/><path class="map-path" d="${pathD}"/>`:''}${editingMap?mapPaths().map(p=>`<line class="map-path-hit ${mapEditPathId===p.path_id?'selected':''}" data-path-id="${p.path_id}" x1="${p.x1}" y1="${p.y1}" x2="${p.x2}" y2="${p.y2}"/>`).join('')+'<line class="map-path-preview" id="map-path-preview" hidden/>':''}
+        <g class="map-entrance"><text x="638" y="674">Entrance</text><path d="M713 669h17m-8-7 8 7-8 7"/></g>`}
         ${plots.map(mapPlotMarkup).join('')}
       </g>
     </svg></div>
@@ -281,7 +282,7 @@ function greenhouseOutline(house,beds) {
   return `<rect class="greenhouse-floor" x="0" y="0" width="${w*10}" height="${h*7}"/><rect x="0" y="0" width="${w*10}" height="${h*7}" fill="url(#house-ribs)" opacity=".7"/><rect class="greenhouse-wall" x="2" y="2" width="${w*10-4}" height="${h*7-4}"/><text class="greenhouse-wall-label" x="${w*10-14}" y="${h*7-14}">${escape(house.plot_code)} walls</text>${outside?`<text class="greenhouse-warning" x="16" y="${h*7-14}">${outside} bed${outside===1?' is':'s are'} outside the walls. ${isAdmin()?'Edit map and drag it inside.':''}</text>`:''}`;
 }
 function mapEditorToolbar() {
-  return `<div class="map-edit-toolbar" aria-label="Map editing controls"><strong>${greenhouse()?'Edit greenhouse':'Edit map'}</strong><span>${greenhouse()?'Tap an empty spot inside the dashed walls to add a bed there. Tap a bed to move, resize or remove it. Beds always stay inside the walls.':'Drag a plot to move it. Drag a corner to resize.'}</span>${button(mapPlacing?'Cancel placement':greenhouse()?'Add bed':'Add plot',mapPlacing?'map-place-cancel':'new-plot','','secondary small','plus')}<p id="map-edit-status" role="status">${mapPlacing?`Tap where the new ${greenhouse()?'bed':'plot'} should go (or focus the map and press Enter).`:'Changes save as soon as you let go.'}</p><div id="map-edit-selection"></div></div>`;
+  return `<div class="map-edit-toolbar" aria-label="Map editing controls"><strong>${greenhouse()?'Edit greenhouse':'Edit map'}</strong><span>${greenhouse()?'Tap an empty spot inside the dashed walls to add a bed there. Tap a bed to move, resize or remove it. Beds always stay inside the walls.':'Drag a plot to move it. Drag a corner to resize. Tap a path to remove it.'}</span>${button(mapPlacing?'Cancel placement':greenhouse()?'Add bed':'Add plot',mapPlacing?'map-place-cancel':'new-plot','','secondary small','plus')}${greenhouse()?'':button(mapDrawingPath?'Cancel path':'Add path',mapDrawingPath?'map-path-cancel':'new-path','','secondary small','plus')}<p id="map-edit-status" role="status">${mapDrawingPath?'Drag on the map to draw a straight path.':mapPlacing?`Tap where the new ${greenhouse()?'bed':'plot'} should go (or focus the map and press Enter).`:'Changes save as soon as you let go.'}</p><div id="map-edit-selection"></div></div>`;
 }
 function paintMapPlot(p,bounds=plotBounds(p)) {
   const [map_x,map_y,map_w,map_h]=bounds;
@@ -307,13 +308,23 @@ function fitMapLabels(scope=document) {
 function selectMapEdit(id) {
   if(!editingMap||mapSaving||!isAdmin())return;
   const previous=state.plots.find(p=>p.plot_id===mapEditId);
-  mapEditId=id;
+  mapEditId=id;mapEditPathId=null;
+  document.querySelectorAll('.map-path-hit.selected').forEach(el=>el.classList.remove('selected'));
   if($('#map-picker'))$('#map-picker').value=id||'';
   if(previous)paintMapPlot(previous);
   const p=activePlots().find(p=>p.plot_id===id);
   if(p)paintMapPlot(p);
   const panel=$('#map-edit-selection');
   if(panel)panel.innerHTML=p?`<strong>${escape(p.plot_code)}</strong><span>Drag to move, drag a corner to resize (or use arrow keys).</span>${isGreenhouse(p)?`<a class="btn secondary small" href="plot-info.html?greenhouse=${p.plot_id}">Edit beds inside</a>`:''}${button(p.parent_plot_id?'Remove bed':'Remove plot','remove-plot',id,'secondary small danger')}`:'';
+}
+function selectMapPath(id) {
+  if(!editingMap||mapSaving||!isAdmin()||greenhouse())return;
+  const previous=state.plots.find(p=>p.plot_id===mapEditId);
+  mapEditId=null;mapEditPathId=id;
+  if(previous)paintMapPlot(previous);
+  document.querySelectorAll('.map-path-hit').forEach(el=>el.classList.toggle('selected',Number(el.dataset.pathId)===id));
+  const panel=$('#map-edit-selection');
+  if(panel)panel.innerHTML=id?`<strong>Walkway path</strong><span>Selected path segment.</span>${button('Remove path','remove-map-path',id,'secondary small danger')}`:'';
 }
 async function savePlotBounds(p,bounds) {
   mapSaving=true;
@@ -347,6 +358,12 @@ function mountGardenMap() {
   viewport.addEventListener('pointerdown',event=>{
     if((event.pointerType==='mouse'&&event.button!==0)||mapSaving)return;
     suppressClick=false;
+    if(editingMap&&mapDrawingPath&&!greenhouse()) {
+      const ctm=worldCtm();
+      drag={drawingPath:true,start:toPoint(event,ctm),ctm,moved:false,pointerId:event.pointerId};
+      viewport.setPointerCapture?.(event.pointerId);
+      return;
+    }
     const el=event.target.closest?.('.map-plot');
     if(editingMap&&el&&!mapPlacing) {
       const p=activePlots().find(p=>p.plot_id===Number(el.dataset.id));
@@ -354,6 +371,8 @@ function mountGardenMap() {
       selectMapEdit(p.plot_id);
       const ctm=worldCtm();
       drag={start:toPoint(event,ctm),ctm,p,bounds:plotBounds(p),corner,moved:false,pointerId:event.pointerId};
+    } else if(editingMap&&!mapPlacing&&event.target.closest?.('.map-path-hit')) {
+      selectMapPath(Number(event.target.closest('.map-path-hit').dataset.pathId));
     } else if(!greenhouse()&&event.pointerType==='mouse') {
       // Touch panning uses native compositor scrolling on .map-viewport; mouse gets click-and-drag scroll.
       drag={startX:event.clientX,startY:event.clientY,scrollLeft:viewport.scrollLeft||0,scrollTop:viewport.scrollTop||0,moved:false,pointerId:event.pointerId};
@@ -361,6 +380,16 @@ function mountGardenMap() {
   });
   viewport.addEventListener('pointermove',event=>{
     if(!drag||event.pointerId!==drag.pointerId)return;
+    if(drag.drawingPath) {
+      const at=toPoint(event,drag.ctm),dx=at.x-drag.start.x,dy=at.y-drag.start.y;
+      const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+      const x1=clamp(drag.start.x,0,1000),y1=clamp(drag.start.y,0,mapExtent*7);
+      const x2=Math.abs(dx)>=Math.abs(dy)?clamp(at.x,0,1000):x1,y2=Math.abs(dx)>=Math.abs(dy)?y1:clamp(at.y,0,mapExtent*7);
+      drag.moved=true;drag.line={x1,y1,x2,y2};
+      const preview=$('#map-path-preview');
+      if(preview){preview.setAttribute('x1',x1.toFixed(1));preview.setAttribute('y1',y1.toFixed(1));preview.setAttribute('x2',x2.toFixed(1));preview.setAttribute('y2',y2.toFixed(1));preview.hidden=false;}
+      return;
+    }
     if(drag.p) {
       const at=toPoint(event,drag.ctm),dx=at.x-drag.start.x,dy=at.y-drag.start.y;
       if(!drag.moved){if(Math.hypot(dx,dy)<6)return;drag.moved=true;viewport.setPointerCapture?.(event.pointerId);viewport.classList.add('panning');}
@@ -375,15 +404,26 @@ function mountGardenMap() {
   });
   viewport.addEventListener('click',event=>{
     if(suppressClick){event.preventDefault();event.stopPropagation();suppressClick=false;return;}
+    if(editingMap&&mapDrawingPath){event.preventDefault();event.stopPropagation();return;}
     if(editingMap&&(mapPlacing||greenhouse())&&!event.target.closest('.map-plot')){event.preventDefault();event.stopPropagation();if(mapEditId&&!mapPlacing)selectMapEdit(null);else placeMapPlot(point(event));}
     else if(editingMap&&mapPlacing&&greenhouse()){mapPlacing=false;$('.garden-map')?.classList.remove('placing-plot');}
     else if(editingMap&&mapPlacing){event.preventDefault();event.stopPropagation();}
   },true);
-  const endDrag=event=>{
+  const endDrag=async event=>{
     if(!drag||event.pointerId!==drag.pointerId)return;
     const current=drag;drag=null;suppressClick=current.moved;
     viewport.classList.remove('panning');
     if(viewport.hasPointerCapture?.(event.pointerId))viewport.releasePointerCapture(event.pointerId);
+    if(current.drawingPath) {
+      const preview=$('#map-path-preview');if(preview)preview.hidden=true;
+      if(event.type==='pointerup'&&current.line&&Math.hypot(current.line.x2-current.line.x1,current.line.y2-current.line.y1)>=15) {
+        mapSaving=true;const status=$('#map-edit-status');if(status)status.textContent='Saving path…';
+        try{await api('map-path',current.line);mapDrawingPath=false;await refresh();toast('Path added.');}
+        catch(error){if(status)status.textContent=error.message;toast(error.message);}
+        finally{mapSaving=false;}
+      }
+      return;
+    }
     if(current.p&&current.moved) {
       if(event.type==='pointerup')savePlotBounds(current.p,current.next);
       else paintMapPlot(current.p,current.bounds);
@@ -570,7 +610,7 @@ function bindPlotEditor(p,record) {
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&$('#profile-menu')&&!$('#profile-menu').hidden){$('#profile-menu').hidden=true;$('.profile').setAttribute('aria-expanded','false');$('.profile').focus();}
   if(event.target.closest('.map-plot')&&['Enter',' '].includes(event.key)){event.preventDefault();event.target.closest('.map-plot').dispatchEvent(new MouseEvent('click',{bubbles:true}));}
-  if(event.key==='Escape'&&!$('#modal').open&&editingMap&&mapPlacing){mapPlacing=false;renderMain();return;}
+  if(event.key==='Escape'&&!$('#modal').open&&editingMap&&(mapPlacing||mapDrawingPath)){mapPlacing=false;mapDrawingPath=false;renderMain();return;}
   if(event.key==='Escape'&&!$('#modal').open&&selectedPlot()){event.preventDefault();closeMapPlot();}
   if(event.target.matches('[data-action="plot-tab"]')&&['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();plotTab=plotTab==='overview'?'history':'overview';editingPlot=false;renderPlotInspector();$('#tab-'+plotTab).focus();}
 });
@@ -641,7 +681,7 @@ function openForm(action,id) {
   const today=state.today,task=state.tasks.find(t=>t.task_id===Number(id)),cycle=state.cycles.find(c=>c.cycle_id===Number(id));
   if(action==='new-plant') modal('Add a crop','Keep the shared crop catalog up to date.',`${field('Crop name','crop_name','text','','required maxlength="80"')}${field('Variety','variety','text','','maxlength="80"')}${field('Growing notes (optional)','notes','text','','maxlength="500"')}`,'plants');
   if(action==='edit-plant') {const p=state.plants.find(p=>p.plant_id===Number(id));if(p)modal('Edit crop','Update crop details in the shared catalog.',`${field('Crop name','crop_name','text',p.crop_name,'required maxlength="80"')}${field('Variety','variety','text',p.variety||'','maxlength="80"')}${field('Growing notes (optional)','notes','text',p.notes||'','maxlength="500"')}`,'update-plant',{plant_id:p.plant_id},'Save crop');}
-  if(action==='new-plot'&&editingMap&&isAdmin()) {mapPlacing=true;renderMain();$('.map-svg')?.focus({preventScroll:true});}
+  if(action==='new-plot'&&editingMap&&isAdmin()) {mapPlacing=true;mapDrawingPath=false;renderMain();$('.map-svg')?.focus({preventScroll:true});}
   if(action==='remove-plot'&&editingMap&&isAdmin()) {
     const p=activePlots().find(p=>p.plot_id===Number(id));if(!p)return;
     modal('Remove this plot?',`Remove ${escape(p.plot_code)} from the map? Past crop and care records stay available. A plot with a live crop or pending task cannot be removed.`,'','remove-plot',{plot_id:p.plot_id,revision:p.map_revision||0,map_edit:true},'Remove plot');
@@ -765,7 +805,7 @@ function notifications() {
   if(!$('#modal').open)$('#modal').showModal();
 }
 async function refresh() { state=await api('state');view=getView();shell(); }
-function navigate(target) {editingMap=false;mapPlacing=false;mapEditId=null;editingPlot=false;plotTab='overview';mapZoom=1;mapPan={x:0,y:0};history.pushState({},'',target);view=getView();search='';shell();$('#main').classList.add('view-enter');window.scrollTo(0,0);}
+function navigate(target) {editingMap=false;mapPlacing=false;mapDrawingPath=false;mapEditId=null;mapEditPathId=null;editingPlot=false;plotTab='overview';mapZoom=1;mapPan={x:0,y:0};history.pushState({},'',target);view=getView();search='';shell();$('#main').classList.add('view-enter');window.scrollTo(0,0);}
 document.addEventListener('click',async event=>{
   const profileMenu=$('#profile-menu');
   if(profileMenu&&!event.target.closest('.profile-wrap')){profileMenu.hidden=true;$('.profile').setAttribute('aria-expanded','false');}
@@ -778,14 +818,17 @@ document.addEventListener('click',async event=>{
   try {
     if(action==='close'){$('#modal').close();return;}
     if(action==='menu'){$('#sidebar').classList.toggle('open');$('.mobile-menu').setAttribute('aria-expanded',$('#sidebar').classList.contains('open'));if(!$('#sidebar').classList.contains('open'))$('.mobile-menu').focus();return;}
-    if(mapSaving&&['map-edit','new-plot','remove-plot','map-place-cancel'].includes(action))return;
+    if(mapSaving&&['map-edit','new-plot','remove-plot','map-place-cancel','new-path','map-path-cancel','remove-map-path'].includes(action))return;
     if(action==='map-edit') {
       if(!isAdmin()||mapSaving)return;
       const house=greenhouse(),bed=house&&!editingMap&&selectedPlot()?.parent_plot_id?selectedPlot().plot_id:null;
       if(!editingMap){closeMapPlot();[mapWidth,mapExtent]=house?greenhouseFrame(house):[100,Math.min(1000,Math.max(120,...mapPlots().map(p=>{const [,y,,h]=plotBounds(p);return y+h+15;})))];}
-      editingMap=!editingMap;mapPlacing=false;mapEditId=bed;renderMain();return;
+      editingMap=!editingMap;mapPlacing=false;mapDrawingPath=false;mapEditId=bed;mapEditPathId=null;renderMain();return;
     }
     if(action==='map-place-cancel'){mapPlacing=false;renderMain();return;}
+    if(action==='new-path'){if(editingMap&&isAdmin()&&!greenhouse()){mapDrawingPath=true;mapPlacing=false;mapEditId=null;mapEditPathId=null;renderMain();}return;}
+    if(action==='map-path-cancel'){mapDrawingPath=false;renderMain();return;}
+    if(action==='remove-map-path'){if(!isAdmin()||mapSaving)return;mapSaving=true;target.disabled=true;try{await api('remove-map-path',{path_id:Number(id)});mapEditPathId=null;await refresh();toast('Path removed.');}finally{mapSaving=false;}return;}
     if(action==='map-plot'){if(editingMap)selectMapEdit(Number(id));else selectMapPlot(Number(id));return;}
     if(action==='map-reset'){mapZoom=1;closeMapPlot();return;}
     if(action==='map-zoom'){mapZoom=Math.max(.5,Math.min(2.5,mapZoom+Number(id)));zoomMap(selectedPlot());return;}
@@ -841,7 +884,7 @@ setInterval(async()=>{
     const next=await api('state');if(state!==current||next.user.user_id!==current.user.user_id||editingMap||editingPlot)return;
     const previous=new Set(notificationKeys(state));
     const incoming=notificationKeys(next).filter(key=>!previous.has(key));
-    const changed=state.today!==next.today||JSON.stringify(state.tasks)!==JSON.stringify(next.tasks)||JSON.stringify(state.plots)!==JSON.stringify(next.plots)||JSON.stringify(state.cycles)!==JSON.stringify(next.cycles)||JSON.stringify(state.invites)!==JSON.stringify(next.invites)||JSON.stringify(state.messages)!==JSON.stringify(next.messages);
+    const changed=state.today!==next.today||JSON.stringify(state.tasks)!==JSON.stringify(next.tasks)||JSON.stringify(state.plots)!==JSON.stringify(next.plots)||JSON.stringify(state.cycles)!==JSON.stringify(next.cycles)||JSON.stringify(state.invites)!==JSON.stringify(next.invites)||JSON.stringify(state.messages)!==JSON.stringify(next.messages)||JSON.stringify(state.paths)!==JSON.stringify(next.paths);
     state=next;
     if(incoming.length) {
       toast(isAdmin()?`${incoming.length} new garden notification${incoming.length===1?'':'s'}. Open the bell to review.`:'Your garden work has an update. Check your tasks and takeover requests.');

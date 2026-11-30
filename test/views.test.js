@@ -276,3 +276,15 @@ test('admins can reply to staff messages and staff see replies in tasks and noti
   const notif=staff(`let html='';document.querySelector=s=>s==='#modal'?{open:true,set innerHTML(v){html=v},showModal(){}}:null;localStorage={getItem(){return '[]'},setItem(){}};state.messages=[${JSON.stringify(replied)}];notifications();html`);
   assert.match(notif,/Admin replies.*Shut off line B.*data-action="read-reply" data-id="7"/s);
 });
+
+test('edit map exposes Add path and clickable path removal outside greenhouses',()=>{
+  const render=page('Admin');
+  render(`state.plots=[{plot_id:1,plot_code:'GH-01',zone:'Greenhouse',map_slot:26,occupancy_status:'Vacant'}];state.paths=[{path_id:9,x1:20,y1:145,x2:730,y2:145}]`);
+  const normal=render('plotsPage()');
+  assert.doesNotMatch(normal,/data-action="new-path"|map-path-hit/);
+  const edit=render('editingMap=true;plotsPage()');
+  assert.match(edit,/data-action="new-path"/);
+  assert.match(edit,/class="map-path-hit " data-path-id="9"/);
+  const inside=render("location.search='?greenhouse=1';plotsPage()");
+  assert.doesNotMatch(inside,/data-action="new-path"|map-path-hit/);
+});

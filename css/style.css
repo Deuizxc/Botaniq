@@ -2347,6 +2347,11 @@ button:focus-visible,a:focus-visible {outline:3px solid #284d36;outline-offset:3
 .map-viewport.panning {cursor:grabbing}
 .map-svg {width:calc(100% * var(--map-zoom,1));height:calc(100% * var(--map-zoom,1));min-width:100%;min-height:100%;touch-action:pan-x pan-y}
 .editing-map .map-plot {touch-action:none}
+.drawing-path .map-svg {cursor:crosshair;touch-action:none}
+.map-path-hit {stroke:transparent;stroke-width:32;stroke-linecap:round;cursor:pointer}
+.map-path-hit:hover {stroke:#1f3a2433}
+.map-path-hit.selected {stroke:#1b3423;stroke-width:6;stroke-dasharray:10 6}
+.map-path-preview {stroke:#1b3423;stroke-width:22;stroke-linecap:round;opacity:.45;pointer-events:none}
 .greenhouse-view .map-viewport {overflow:hidden;touch-action:auto;cursor:default}
 .greenhouse-view .map-svg {width:100%;height:auto;min-width:0;min-height:0;touch-action:auto}
 .map-ground {fill:#d3e4bd}

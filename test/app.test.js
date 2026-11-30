@@ -454,6 +454,14 @@ test('admin map layout persists, rejects stale edits, and removes plots without 
   assert.equal((await request('/api/tasks',task,admin)).status,404);
   assert.equal((await request('/api/plot-layout',{...removal,revision:1,bounds:[1,2,3,4]},admin)).status,404);
   assert.equal((await request('/api/cycles',{plot_id:p.plot_id,plant_id:1,planting_stage:'Seedling',planted_date:'2026-10-19',assigned_staff_id:2},admin)).status,404);
+  assert.equal((await request('/api/map-path',{x1:100,y1:200,x2:400,y2:200},staff)).status,403);
+  assert.equal((await request('/api/map-path',{x1:100,y1:200,x2:105,y2:200},admin)).status,400);
+  const addedPath=await request('/api/map-path',{x1:100,y1:200,x2:400,y2:200},admin);
+  assert.equal(addedPath.status,200);assert.ok(addedPath.body.path_id);
+  assert.equal((await request('/api/state',undefined,admin)).body.paths.some(row=>row.path_id===addedPath.body.path_id),true);
+  assert.equal((await request('/api/remove-map-path',{path_id:addedPath.body.path_id},staff)).status,403);
+  assert.equal((await request('/api/remove-map-path',{path_id:addedPath.body.path_id},admin)).status,200);
+  assert.equal((await request('/api/state',undefined,admin)).body.paths.some(row=>row.path_id===addedPath.body.path_id),false);
 });
 
 
