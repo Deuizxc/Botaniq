@@ -33,6 +33,16 @@ const localDate = value => value?.includes('T')
 
 export const assignedPending = (tasks, userId) => tasks.filter(t => t.status === 'Pending' && t.assigned_staff_id === userId);
 
+export function orderStaffTasks(tasks, today) {
+  const rank = date => (date === today ? 0 : date < today ? 1 : 2);
+  return [...tasks].sort((a, b) =>
+    rank(a.scheduled_date) - rank(b.scheduled_date)
+    || a.scheduled_date.localeCompare(b.scheduled_date)
+    || (a.scheduled_time || '').localeCompare(b.scheduled_time || '')
+    || (a.task_id || 0) - (b.task_id || 0)
+  );
+}
+
 export const needsCover = (task, today) => Boolean(task.needs_cover) && task.status === 'Pending' && task.scheduled_date >= today;
 export const isMissed = (task, today) => task.status === 'Missed' || task.status === 'Pending' && task.scheduled_date < today;
 

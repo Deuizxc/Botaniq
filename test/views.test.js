@@ -241,3 +241,24 @@ test('map panning lets touch scroll natively, supports desktop mouse drag, and s
     zoomProp:'1',scrolledTo:{left:0,top:0,behavior:'smooth'},panningAfter:false
   });
 });
+
+test('staff dashboard and task list put due today on top and upcoming at the bottom',()=>{
+  const render=page('Staff');
+  render(`state.today='2026-11-30';state.tasks=[
+    {task_id:1,plot_id:1,plot_code:'UPCOMING',zone:'Greenhouse',task_type:'Manual watering',assigned_staff_id:2,assigned_staff:'Garden Staff',status:'Pending',scheduled_date:'2026-12-01',scheduled_time:'08:00'},
+    {task_id:2,plot_id:2,plot_code:'TODAY-PM',zone:'Greenhouse',task_type:'Fertilizer application',assigned_staff_id:2,assigned_staff:'Garden Staff',status:'Pending',scheduled_date:'2026-11-30',scheduled_time:'20:00'},
+    {task_id:3,plot_id:3,plot_code:'TODAY-AM',zone:'Outdoor',task_type:'Fertilizer application',assigned_staff_id:2,assigned_staff:'Garden Staff',status:'Pending',scheduled_date:'2026-11-30',scheduled_time:'08:00'}
+  ]`);
+  assert.match(render('dashboard()'),/TODAY-AM.*TODAY-PM.*UPCOMING/s);
+  assert.match(render('tasksPage()'),/TODAY-AM.*TODAY-PM.*UPCOMING/s);
+});
+
+test('time picker uses grouped 30-minute select options and keeps custom times',()=>{
+  const render=page('Admin');
+  const html=render("timeOptions('08:15')");
+  assert.match(html,/<optgroup label="Morning">.*<option value="08:00" >8:00 AM<\/option><option value="08:15" selected>8:15 AM<\/option><option value="08:30" >8:30 AM<\/option>/s);
+  assert.match(html,/<optgroup label="Morning">.*<optgroup label="Afternoon">.*<optgroup label="Evening">.*<optgroup label="Late night">/s);
+  const modalHtml=render("let fields='';modal=(t,d,f)=>{fields=f};document.querySelector=()=>({value:'Manual watering',innerHTML:'',textContent:'',addEventListener(){}});openForm('new-task');fields");
+  assert.match(modalHtml,/<select id="f-scheduled_time" name="scheduled_time" required>/);
+  assert.doesNotMatch(modalHtml,/type="time"/);
+});

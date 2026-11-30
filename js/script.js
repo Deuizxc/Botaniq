@@ -1,4 +1,4 @@
-import { plotBounds, dragPlot, greenhouseFrame, bedOnMap, recentlyDone, plotOverview, plotHistory, filterHistory, assignedPending, taskDateLabel, dailyProgress, overviewPlots, isGreenhouse, isGrowingPlot, calendarMonth, notificationKeys, needsCover, isMissed, taskSummary, reportPeriod, reportStatus, staffReport, plotOccupancy, plotStatus, growthStage, liveCrop, taskWarnings } from './garden.js';
+import { plotBounds, dragPlot, greenhouseFrame, bedOnMap, recentlyDone, plotOverview, plotHistory, filterHistory, assignedPending, orderStaffTasks, taskDateLabel, dailyProgress, overviewPlots, isGreenhouse, isGrowingPlot, calendarMonth, notificationKeys, needsCover, isMissed, taskSummary, reportPeriod, reportStatus, staffReport, plotOccupancy, plotStatus, growthStage, liveCrop, taskWarnings } from './garden.js';
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const paths = {
@@ -54,6 +54,18 @@ const button = (label, action, id = '', style = 'secondary', name = '') => `<but
 const options = (rows,key,label,selected) => rows.map(row=>`<option value="${escape(row[key])}" ${String(row[key])===String(selected)?'selected':''}>${escape(row[label])}</option>`).join('');
 const staffOptions = selected => `<option value="">Unassigned</option>${options(state.users.filter(u=>u.role==='Staff'&&u.active),'user_id','full_name',selected)}`;
 const plotOptions = selected => options(activePlots(),'plot_id','plot_code',selected);
+function timeOptions(selected = '08:00') {
+  const valid = /^\d{2}:\d{2}$/.test(selected || '') ? selected : '08:00';
+  const groups = [['Morning', 5, 11], ['Afternoon', 12, 17], ['Evening', 18, 23], ['Late night', 0, 4]];
+  return groups.map(([label, start, end]) => {
+    const slots = [];
+    for (let h = start; h <= end; h++) for (const m of ['00', '30']) slots.push(`${String(h).padStart(2, '0')}:${m}`);
+    const hour = Number(valid.slice(0, 2));
+    if (hour >= start && hour <= end && !slots.includes(valid)) slots.push(valid);
+    slots.sort();
+    return `<optgroup label="${label}">${slots.map(v => `<option value="${v}" ${v === valid ? 'selected' : ''}>${clock(v)}</option>`).join('')}</optgroup>`;
+  }).join('');
+}
 function field(label,name,type='text',value='',extra='') { return `<div class="field"><label for="f-${name}">${label}</label><input id="f-${name}" name="${name}" type="${type}" value="${escape(value)}" ${extra}></div>`; }
 function select(label,name,items) { return `<div class="field"><label for="f-${name}">${label}</label><select id="f-${name}" name="${name}" required>${items}</select></div>`; }
 function textarea(label,name) { return `<div class="field wide"><label for="f-${name}">${label}</label><textarea id="f-${name}" name="${name}" maxlength="500" required></textarea></div>`; }
@@ -159,7 +171,7 @@ function adminInbox() {
   return `<section class="panel admin-inbox" aria-label="Needs your review">${panelHead('Needs your review',`${messages.length} unread message${messages.length===1?'':'s'} · ${flags.length} takeover${flags.length===1?'':'s'} awaiting review`)}<div class="inbox-list">${messages.map(m=>`<article class="review-row"><div><strong>${escape(m.full_name)} · Staff message</strong><p>${escape(m.plot_code)} · ${escape(m.task_type)} · ${escape(timestampLabel(m.created_at))}</p><p class="private-message">${escape(m.message)}</p></div>${button('Mark read','read-message',m.message_id,'secondary small')}</article>`).join('')}${flags.map(t=>`<article class="review-row"><div><strong>${escape(t.plot_code)} · ${escape(t.task_type)} · Takeover</strong><p>${fmt(t.scheduled_date)} · ${escape(t.substitute_staff)} covered${t.covered_for?' for '+escape(t.covered_for):''}</p><p>${escape(t.takeover_reason)}</p></div>${button('Mark reviewed','review',t.task_id,'small')}</article>`).join('')}</div></section>`;
 }
 function dashboard() {
-  const pending=assignedPending(state.tasks,state.user.user_id);
+  const pending=orderStaffTasks(assignedPending(state.tasks,state.user.user_id),state.today);
   const team=state.tasks.filter(t=>t.status==='Pending');
   const tasks=(isAdmin()?team:pending).filter(t=>!calendarDate||t.scheduled_date===calendarDate);
   const stats=overviewPlots(state);
@@ -572,7 +584,8 @@ function taskDetails(t) {
 }
 function tasksPage() {
   const scoped=state.tasks.filter(t=>isAdmin()?(staffFilter==='all'||String(t.assigned_staff_id)===staffFilter):t.assigned_staff_id===state.user.user_id);
-  const tasks=scoped.filter(t=>match([t.task_type,t.plot_code,t.assigned_staff||'',t.substitute_staff||''])&&(taskFilter==='Done'?recentlyDone(t,state.today):taskFilter==='Missed'?isMissed(t,state.today):t.status==='Pending'));
+  const filtered=scoped.filter(t=>match([t.task_type,t.plot_code,t.assigned_staff||'',t.substitute_staff||''])&&(taskFilter==='Done'?recentlyDone(t,state.today):taskFilter==='Missed'?isMissed(t,state.today):t.status==='Pending'));
+  const tasks=!isAdmin()&&taskFilter==='Open'?orderStaffTasks(filtered,state.today):filtered;
   const pages=Math.max(1,Math.ceil(tasks.length/PAGE_SIZE)),page=Math.min(taskPage,pages);
   const visible=tasks.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
   const quietToday=!isAdmin()&&taskFilter==='Open'&&!search&&!scoped.some(t=>t.status==='Pending'&&t.scheduled_date<=state.today);
@@ -652,7 +665,7 @@ function openForm(action,id) {
     $('#f-assigned_staff_id').required=false;
   }
   if(action==='new-task') {
-    modal('Schedule garden care','Use individual dated tasks for daily watering, extra sessions, and other garden care.',`<div class="form-grid">${select('Task type','task_type',options(['Manual watering','Fertilizer application','Hydroponic nutrients','General maintenance','Harvest'].map(x=>({x})),'x','x'))}${select('Plot','plot_id',plotOptions())}${field('Date','scheduled_date','date',today,`required min="${today}"`)}${field('Time (Asia/Manila)','scheduled_time','time','08:00','required')}<div class="wide">${select('Assigned staff','assigned_staff_id',staffOptions())}</div><p class="task-hint wide" id="task-hint" role="status"></p></div>`,'tasks',{},'Schedule task',values=>taskWarnings(values,state));
+    modal('Schedule garden care','Use individual dated tasks for daily watering, extra sessions, and other garden care.',`<div class="form-grid">${select('Task type','task_type',options(['Manual watering','Fertilizer application','Hydroponic nutrients','General maintenance','Harvest'].map(x=>({x})),'x','x'))}${select('Plot','plot_id',plotOptions())}${field('Date','scheduled_date','date',today,`required min="${today}"`)}${select('Time (Asia/Manila)','scheduled_time',timeOptions('08:00'))}<div class="wide">${select('Assigned staff','assigned_staff_id',staffOptions())}</div><p class="task-hint wide" id="task-hint" role="status"></p></div>`,'tasks',{},'Schedule task',values=>taskWarnings(values,state));
     $('#f-assigned_staff_id').required=false;
     const updatePlots=()=>{
       const type=$('#f-task_type').value,previous=$('#f-plot_id').value;
@@ -669,7 +682,8 @@ function openForm(action,id) {
   if(action==='takeover') modal('Step in for a teammate',`Accept this coverage request to move the task to your open queue.`,textarea('Why are you taking over?','takeover_reason'),'takeover',{task_id:invite.task_id,invite_id:invite.invite_id},'Accept task');
   if(action==='complete') modal('Mark this task complete?',`${escape(task.task_type)} · ${escape(task.plot_code)} · ${fmt(task.scheduled_date)}. Confirm after the manual work is done.`,applicationFields,'complete',{task_id:task.task_id},'Mark complete');
   if(action==='adjust') {
-    modal('Adjust for the weather',`Update watering for ${escape(task.plot_code)} only. Other plots keep their own care schedules.`,`${select('Adjustment','action',options(['Skip','Reschedule'].map(x=>({x})),'x','x'))}<div id="reschedule-fields" hidden>${field('New date','scheduled_date','date',today,`min="${today}"`)}${field('New time','scheduled_time','time',task.scheduled_time)}</div>${textarea('Weather observation and reason','reason')}`,'adjust',{task_id:task.task_id},'Save adjustment',values=>values.action==='Reschedule'?taskWarnings({...task,scheduled_time:values.scheduled_time},state):[]);
+    modal('Adjust for the weather',`Update watering for ${escape(task.plot_code)} only. Other plots keep their own care schedules.`,`${select('Adjustment','action',options(['Skip','Reschedule'].map(x=>({x})),'x','x'))}<div id="reschedule-fields" hidden>${field('New date','scheduled_date','date',today,`min="${today}"`)}${select('New time','scheduled_time',timeOptions(task.scheduled_time))}</div>${textarea('Weather observation and reason','reason')}`,'adjust',{task_id:task.task_id},'Save adjustment',values=>values.action==='Reschedule'?taskWarnings({...task,scheduled_time:values.scheduled_time},state):[]);
+    $('#f-scheduled_time').required=false;
     $('#f-action').addEventListener('change',event=>{const reschedule=event.target.value==='Reschedule';$('#reschedule-fields').hidden=!reschedule;$('#f-scheduled_date').required=reschedule;$('#f-scheduled_time').required=reschedule;});
   }
   if(action==='new-user') modal('Add an authorized account','Use at least 8 characters. Share the initial password securely and ask the staff member to update it in Edit profile.',`${field('Full name','full_name','text','','required maxlength="100"')}${field('Email address','email','email','','required maxlength="150" autocomplete="off"')}${select('Role','role',options(['Staff','Admin'].map(x=>({x})),'x','x'))}${field('Initial password','password','password','','required minlength="8" maxlength="128" autocomplete="new-password"')}`,'users',{},'Create account');

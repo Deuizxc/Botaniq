@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mapPosition, plotBounds, dragPlot, plotOverview, plotHistory, filterHistory, assignedPending, taskDateLabel, dailyProgress, overviewPlots, calendarMonth, notificationKeys, growthStage, plotOccupancy, plotStatus, taskWarnings, taskSummary, reportPeriod, staffReport, greenhouseFrame, bedOnMap, recentlyDone } from '../js/garden.js';
+import { mapPosition, plotBounds, dragPlot, plotOverview, plotHistory, filterHistory, assignedPending, orderStaffTasks, taskDateLabel, dailyProgress, overviewPlots, calendarMonth, notificationKeys, growthStage, plotOccupancy, plotStatus, taskWarnings, taskSummary, reportPeriod, staffReport, greenhouseFrame, bedOnMap, recentlyDone } from '../js/garden.js';
 
 const plot={plot_id:1,plot_code:'GH-01'};
 const cycle={cycle_id:1,current_plot_id:1,origin_plot_id:1,crop_name:'Tomato',planted_date:'2026-01-01',harvest_date:'2026-02-01'};
@@ -184,4 +184,15 @@ test('done tasks drop off the list a week after completion',()=>{
   assert.equal(recentlyDone(done(null,'Skipped'),'2026-11-07'),true);
   assert.equal(recentlyDone(done(null,'Skipped'),'2026-11-08'),false);
   assert.equal(recentlyDone({status:'Pending',scheduled_date:'2026-11-15'},'2026-11-15'),false);
+});
+
+test('staff tasks put due today on top and upcoming at the bottom',()=>{
+  const tasks=[
+    {task_id:1,scheduled_date:'2026-12-02',scheduled_time:'08:00'},
+    {task_id:2,scheduled_date:'2026-12-01',scheduled_time:'08:00'},
+    {task_id:3,scheduled_date:'2026-11-30',scheduled_time:'20:00'},
+    {task_id:4,scheduled_date:'2026-11-30',scheduled_time:'08:00'},
+    {task_id:5,scheduled_date:'2026-11-29',scheduled_time:'09:00'}
+  ];
+  assert.deepEqual(orderStaffTasks(tasks,'2026-11-30').map(t=>t.task_id),[4,3,5,2,1]);
 });
